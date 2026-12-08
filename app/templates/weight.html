@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block body_class %} page-weight{% endblock %}
+{% block title %}体重与围度 · {{ app_name }}{% endblock %}
+{% block head %}
+<script src="/static/vendor/chart.umd.min.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/charts.js?v={{ asset_v }}" defer></script>
+{% endblock %}
+{% block content %}
+<header class="mx-top w-mob-top">
+  <div class="mx-top-title">
+    <h1>体重</h1>
+    <span class="mx-top-sub">{{ today.month }}/{{ today.day }} {{ today|weekday }}</span>
+  </div>
+  <div class="mx-top-acts">
+    <a class="mx-ib w-mob-ib" href="#measurements" aria-label="记录围度" title="记录围度" data-smooth-scroll>📏</a>
+  </div>
+</header>
+<div class="page-head">
+  <div><div class="kicker">{{ today.month }} 月 {{ today.day }} 日 · {{ today|weekday }}</div><h1>体重与围度</h1></div>
+  <div class="page-actions"><a role="button" class="secondary" href="#measurements">📏 记录围度</a></div>
+</div>
+{% include "partials/weight_body.html" %}
+{% endblock %}

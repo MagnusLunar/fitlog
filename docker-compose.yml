@@ -1,0 +1,21 @@
+name: fitlog
+
+services:
+  fitlog:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    image: fitlog:latest
+    container_name: fitlog
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data

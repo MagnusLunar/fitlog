@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set folder = ("diary", "foods") %}
+{% from "partials/macros.html" import back_link %}
+{% block body_class %} page-food-sub page-food-categorize{% endblock %}
+{% block title %}AI 补分类 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    {{ back_link('食物库', '/foods') }}
+    <h1>AI 批量补分类 <small class="muted">只建议分类，不修改任何营养值</small></h1>
+  </div>
+</div>
+
+{% if not uncategorized_count %}
+<article class="card">
+  <p class="muted">目前没有未分类的启用食物。</p>
+  <a role="button" class="secondary outline" href="/foods">返回食物库</a>
+</article>
+{% elif not llm_ready %}
+<article class="card">
+  <p class="notice err" role="alert">尚未配置 AI 模型，请先在设置里配置 AI 模型后再使用 AI 补分类。</p>
+  <div class="button-row">
+    <a role="button" href="/settings#settings-llm">去设置 AI 模型</a>
+    <a role="button" class="secondary outline" href="/foods">返回食物库</a>
+  </div>
+</article>
+{% else %}
+<div id="categorize-result" hx-post="/foods/categorize/suggest" hx-trigger="load" hx-swap="innerHTML">
+  <article class="card cat-loading" aria-busy="true">
+    <p class="cat-loading-title">AI 正在分类 {{ uncategorized_count }} 个食物，约需半分钟…</p>
+    <p class="muted">只发送食物名称，不发送也不改动任何营养值。拿到建议后由你逐条核对再写入。</p>
+  </article>
+</div>
+{% endif %}
+</div>
+{% endblock %}

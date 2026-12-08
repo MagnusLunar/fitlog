@@ -1,0 +1,54 @@
+{% from "partials/macros.html" import info_btn %}
+<article id="settings-exercise" class="st-sec">
+  <h2><span class="b-ic" aria-hidden="true">🔥</span>运动消耗参数{{ info_btn('st-ex-tip', '运动消耗参数说明') }}</h2>
+  <p id="st-ex-tip" class="muted info-tip-panel mob-collapsible">消耗 kcal = MET × 体重(kg) × 时长(小时)，结果是估算值。含运动那段时间本来就会有的静息消耗，计入能量平衡时可能略高。</p>
+  {% include "partials/notice.html" %}
+  <form hx-post="/settings/exercise" hx-target="#settings-exercise" hx-swap="outerHTML">
+    <h3>按组记录的训练：估算用时{{ info_btn('st-ex-time-tip', '估算用时说明') }}</h3>
+    <p id="st-ex-time-tip" class="muted info-tip-panel mob-collapsible">每个动作的用时 = Σ（次数 × 每次秒数 + 组间休息）；填了训练总时长时按总时长调整。</p>
+    <div class="grid">
+      <label>每次动作（秒）
+        <input type="number" name="rep_seconds" value="{{ exercise_settings.rep_seconds|num }}" inputmode="decimal" step="0.5" min="1" max="10" required>
+      </label>
+      <label>组间休息：大复合（秒）
+        <input type="number" name="rest_major" value="{{ exercise_settings.rest_major|num(0) }}" inputmode="numeric" step="5" min="0" max="600" required>
+      </label>
+      <label>一般复合 / 器械（秒）
+        <input type="number" name="rest_compound" value="{{ exercise_settings.rest_compound|num(0) }}" inputmode="numeric" step="5" min="0" max="600" required>
+      </label>
+      <label>其他（秒）
+        <input type="number" name="rest_other" value="{{ exercise_settings.rest_other|num(0) }}" inputmode="numeric" step="5" min="0" max="600" required>
+      </label>
+    </div>
+    <div class="calibrate-row">
+      <button type="button" class="secondary outline small" hx-get="/settings/exercise/calibrate" hx-target="#calibration"
+              hx-swap="innerHTML">按历史校准</button>
+      {{ info_btn('st-calib-tip', '按历史校准说明') }}
+      <small id="st-calib-tip" class="muted info-tip-panel mob-collapsible">用填了实际总时长的训练，算出让估算用时最接近实际的组间休息。只给建议，点「采用」才保存。</small>
+    </div>
+    <div id="calibration"></div>
+    <label class="inline-check">
+      <input type="checkbox" name="adjust_strength" value="1" {% if exercise_settings.adjust_strength %}checked{% endif %}>
+      <span>按 RPE 和训练密度微调 MET{{ info_btn('st-adj-tip', 'MET 微调说明') }}<span id="st-adj-tip" class="info-tip-panel mob-collapsible">（正式组平均 RPE ≥ 8.5 加 0.5，≤ 6 减 0.5；力量部分平均每组超过 2.25 分钟减 0.5）</span></span>
+    </label>
+    <label class="inline-check">
+      <input type="checkbox" name="show_set_details" value="1" {% if exercise_settings.show_set_details %}checked{% endif %}>
+      <span>训练记录里显示 RPE 和组类型（热身 / 正式）{{ info_btn('st-setd-tip', '显示 RPE 说明') }}</span>
+    </label>
+    <small id="st-setd-tip" class="muted block info-tip-panel mob-collapsible">平时不用可以不开；关掉不会删除已有的 RPE 和热身标记。</small>
+    {#- 任务 057：训练评估阈值平时不用动，整组收进默认折叠的「高级」；输入框仍在同一个表单里，保存时一起提交 -#}
+    <details class="st-adv">
+      <summary>高级（训练评估阈值）</summary>
+      <p id="st-thr-tip" class="muted">训练评估页按这些阈值判断停滞、负荷骤增、失衡和恢复风险。AI 评估提出的修改也会写到这里（需要你确认）。</p>
+      <div class="threshold-grid">
+        {% for key, spec in eval_specs.items() %}
+        <label>{{ spec.label }}{% if spec.unit %}（{{ spec.unit }}）{% endif %}
+          <input type="number" name="eval_{{ key }}" value="{{ eval_settings[key]|num(0 if spec.integer else 2) }}" inputmode="decimal"
+                 step="{{ 1 if spec.integer else 0.05 }}" min="{{ spec.lo }}" max="{{ spec.hi }}" required>
+        </label>
+        {% endfor %}
+      </div>
+    </details>
+    <button type="submit">保存运动参数</button>
+  </form>
+</article>

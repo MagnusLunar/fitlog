@@ -1,0 +1,161 @@
+{# 手机首页（≤640px 显示，电脑版 >640px 隐藏），复用 dashboard.py 现有上下文 #}
+
+{% macro home_mobile_top(selected, today, is_today, days_ago, range_key, default_range, daily_summary, ai_dot, nav_icons) %}
+<div class="hm-top">
+  {% if is_today %}
+  <h1>今天</h1>
+  <span class="hm-sub">{{ selected.month }}/{{ selected.day }} {{ selected|weekday }}</span>
+  {% if day_hint() %}<span class="day-hint" data-day-hint>{{ day_hint() }}</span>{% endif %}
+  {% elif days_ago == 1 %}
+  <h1>昨天</h1>
+  <span class="hm-sub">{{ selected.month }}/{{ selected.day }} {{ selected|weekday }}</span>
+  {% else %}
+  <h1>{{ selected.month }}/{{ selected.day }}</h1>
+  <span class="hm-sub">{{ selected|weekday }}</span>
+  {% endif %}
+  {% if not is_today %}
+  <a class="hm-today-pill" href="/{{ '?range=' ~ range_key if range_key != default_range else '' }}">回今天</a>
+  {% endif %}
+  <span class="hm-sp"></span>
+  {#- 圆点（任务 055）：橙点 = 今天已记饮食但还没有 AI 总结；绿点 = 这天有总结且没看过（看过后由 app.js 隐藏）；其余没有点 -#}
+  <a class="hm-ib" href="{{ '/ai/r/' ~ daily_summary.id if daily_summary else ('/ai' if is_today else '/ai?kind=daily&start=' ~ selected.isoformat()) }}" aria-label="AI 总结" data-ai-entry>
+    <svg class="hm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ nav_icons['/ai'] }}"/></svg>
+    {% if ai_dot == 'new' %}<span class="hm-dot is-new" data-ai-dot="{{ daily_summary.id }}" data-ai-dot-state="new" role="img" aria-label="有新的 AI 总结"></span>
+    {% elif ai_dot == 'pending' %}<span class="hm-dot is-pending" data-ai-dot-state="pending" role="img" aria-label="今天还没有 AI 总结"></span>{% endif %}
+  </a>
+  <span class="hm-ib hm-cal-btn">
+    <svg class="hm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>
+    <input type="date" class="hm-date-pick" value="{{ selected.isoformat() }}" max="{{ today.isoformat() }}"
+           data-goto="/?{{ 'range=' ~ range_key ~ '&' if range_key != default_range else '' }}date=" aria-label="选择日期">
+  </span>
+</div>
+{% endmacro %}
+
+{% macro home_mobile_cards(selected, is_today, sel_q, day_q, day, progress, balance_card, water, sodium, latest_weight, weight, trends, projection, week_exercise, plans_strip, nav_icons, range_chip='') %}
+<div class="hm-cards">
+  {% include "partials/home_plans_mobile.html" %}
+
+  {% set over_kcal = progress.kcal_target and progress.kcal_remaining is not none and progress.kcal_remaining < 0 %}
+  {% set hero_c = 314.2 %}
+  {% set hero_filled = ([progress.kcal_percent or 0, 100]|min / 100 * hero_c)|round(1) if progress.kcal_target else 0 %}
+  <a class="hm-hero" href="/diary{{ sel_q }}">
+    <div class="hm-hero-head">
+      <span>🔥 {{ '今日摄入' if is_today else '这天摄入' }}</span>
+      <span class="hm-sp"></span>
+      <span class="hm-tag">{% if progress.kcal_target %}目标 {{ progress.kcal_target|num(0) }}<span class="u">kcal</span>{% else %}未设目标{% endif %}</span>
+    </div>
+    <div class="hm-hero-top">
+      <div class="hm-ring{{ ' is-over' if over_kcal }}">
+        <svg viewBox="0 0 116 116" width="116" height="116" aria-hidden="true">
+          <circle class="hm-trk" cx="58" cy="58" r="50" fill="none" stroke-width="10"/>
+          {% if hero_filled > 0 %}
+          <circle class="hm-val" cx="58" cy="58" r="50" fill="none" stroke-width="10" stroke-linecap="round"
+                  stroke-dasharray="{{ hero_filled }} {{ hero_c }}"/>
+          {% endif %}
+        </svg>
+        <div class="hm-ring-txt">
+          {% if progress.kcal_target %}
+            {% if over_kcal %}
+            <div class="v num over">超 {{ (-progress.kcal_remaining)|num(0) }}</div>
+            <div class="l">kcal</div>
+            {% else %}
+            <div class="v num">{{ progress.kcal_remaining|num(0) }}</div>
+            <div class="l">{{ '还可吃 kcal' if is_today else '低于目标 kcal' }}</div>
+            {% endif %}
+          {% else %}
+            <div class="v num">{{ progress.kcal|num(0) }}</div>
+            <div class="l">已摄入 kcal</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="hm-rows">
+        <div class="hm-row">
+          <span class="hm-ti is-food" aria-hidden="true"><svg class="hm-i" viewBox="0 0 24 24"><path d="{{ nav_icons['/diary'] }}"/></svg></span>
+          <span class="hm-lab">已吃</span>
+          <span class="hm-sp"></span>
+          <span class="hm-val-num num">{{ progress.kcal|num(0) }}<span class="u">kcal</span></span>
+        </div>
+        <div class="hm-row">
+          <span class="hm-ti is-move" aria-hidden="true"><svg class="hm-i" viewBox="0 0 24 24"><path d="M12 3c.6 3.2 5 5.2 5 10a5 5 0 0 1-10 0c0-2.6 1.4-4 2.2-6 .9 1.2 1.6 2.2 1.8 3.4C12.4 8.6 12.4 5.6 12 3z"/></svg></span>
+          <span class="hm-lab">运动</span>
+          <span class="hm-sp"></span>
+          <span class="hm-val-num num">{{ day.exercise_kcal|num(0) }}<span class="u">kcal</span></span>
+        </div>
+        {#- 任务 060：第三行和上面两行同一个排法（左标签、右数字）；缺口 = 总消耗 − 已吃，盈余用警示色 -#}
+        <div class="hm-row" title="{{ balance_card.tip }}">
+          <span class="hm-ti is-ink" aria-hidden="true"><svg class="hm-i" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span>
+          <span class="hm-lab hm-lab-2">{{ balance_card.word }}{% if balance_card.sub %}<small>{{ balance_card.sub }}</small>{% endif %}</span>
+          <span class="hm-sp"></span>
+          {% if balance_card.value is not none %}
+          <span class="hm-val-num num{{ ' is-warn' if balance_card.surplus }}">{{ balance_card.amount|num(0) }}<span class="u">kcal</span></span>
+          {% else %}
+          <span class="hm-val-num num">—</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </a>
+
+  <div class="card hm-macros">
+    <div class="hm-mrow">
+      {% for m in progress.macros %}
+      {% set color_var = 'var(--macro-p)' if m.key == 'protein' else ('var(--macro-f)' if m.key == 'fat' else 'var(--macro-c)') %}
+      {% set pct = ([m.percent_of_target, 100]|min|round(1)) if m.target else 0 %}
+      <div class="hm-m">
+        <div class="lab"><i style="background:{{ color_var }}"></i>{{ m.label }}</div>
+        <div class="val num">{{ m.grams|num(0) }}{% if m.target %}<span>/{{ m.target|num(0) }}</span>{% endif %}<span class="u">g</span></div>
+        <div class="bar"><i style="width:{{ pct }}%;background:{{ color_var }}"></i></div>
+        <div class="ft">供能 {{ m.kcal_share|num(0) }}%</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="hm-na{{ ' is-over' if sodium.over }}">
+      <span class="lab"><i></i>钠</span>
+      <div class="bar"><i style="width:{{ ([sodium.percent, 100]|min|round(1)) if sodium.mg is not none else 0 }}%"></i></div>
+      <span class="val num">{{ sodium.mg|num(0) if sodium.mg is not none else ('—' if sodium.total else '0') }}{% if sodium.limit %}<span>/{{ sodium.limit|num(0) }}</span>{% endif %}<span class="u">mg</span></span>
+    </div>
+  </div>
+
+  <div class="hm-minis">
+    {% include "partials/home_water_mobile.html" %}
+    <a class="card hm-mini" href="/weight{{ day_q }}">
+      <div class="h"><svg class="hm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ nav_icons['/weight'] }}"/></svg>体重</div>
+      <div class="hm-mini-v">
+        {% if latest_weight %}
+        <span class="v num">{{ (day.weight if day.weight is not none else latest_weight.weight_kg)|num }}</span><span class="u">kg</span>
+        {% else %}
+        <span class="v num">—</span>
+        {% endif %}
+      </div>
+      {% if trends.weight_spark %}
+      <svg class="hm-spark" viewBox="0 0 {{ trends.weight_spark.w }} {{ trends.weight_spark.h }}" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points="{{ trends.weight_spark.points }}" fill="none" stroke="var(--food)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      {% else %}
+      <div class="hm-spark-empty"></div>
+      {% endif %}
+      {#- 变化前面写清是哪段时间（跟着首页趋势区选的 7 / 30 / 90 天 / 全部）；日期写短，放不下就换行，不再截断（任务 057） -#}
+      <div class="ft ft-wrap">
+        {% if weight.change is not none %}
+          {% if weight.change|abs < 0.05 %}<span class="hm-chip flat">{{ range_chip }} 持平</span>
+          {% elif weight.change < 0 %}<span class="hm-chip dn">{{ range_chip }} ↓{{ weight.change|abs|num(1) }}kg</span>
+          {% else %}<span class="hm-chip up">{{ range_chip }} ↑{{ weight.change|abs|num(1) }}kg</span>{% endif %}
+        {% endif %}
+        {% if projection and projection.weigh_ins >= 3 and projection.projected_date %}
+        <span class="hm-proj">{{ projection.projected_date|md(short_year=true) }} 达标</span>
+        {% elif weight.change is none and latest_weight %}
+        <span>{{ latest_weight.local_date|md(short_year=true) }}</span>
+        {% endif %}
+      </div>
+    </a>
+    <a class="card hm-mini" href="/exercise{{ day_q }}">
+      <div class="h"><svg class="hm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ nav_icons['/exercise'] }}"/></svg>运动</div>
+      <div class="hm-mini-v"><span class="v num">{{ day.exercise_kcal|num(0) }}</span><span class="u">kcal</span></div>
+      <div class="hm-dots" aria-hidden="true">
+        {% for active in week_exercise.active_dots %}<i class="{{ 'on' if active }}"></i>{% endfor %}
+      </div>
+      <div class="ft">本周 {{ week_exercise.days }} 天</div>
+    </a>
+  </div>
+</div>
+{% endmacro %}

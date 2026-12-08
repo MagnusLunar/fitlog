@@ -1,0 +1,108 @@
+{# 快速录入确认面板里的一项。变量：item（DraftItem）、max_grams #}
+{% from "partials/macros.html" import drink_field, per100_fields, macros_line %}
+{% set p = "item-" ~ item.index ~ "-" %}
+<div class="quick-item {{ 'has-error' if item.error }}" id="quick-item-{{ item.index }}">
+  <input type="hidden" name="{{ p }}kind" value="{{ item.kind }}">
+  <input type="hidden" name="{{ p }}raw" value="{{ item.raw }}">
+  <input type="hidden" name="{{ p }}from_llm" value="{{ '1' if item.from_llm else '' }}">
+  <input type="hidden" name="{{ p }}grams_estimated" value="{{ '1' if item.grams_estimated else '' }}">
+  <input type="hidden" name="{{ p }}state_hint" value="{{ item.state_hint }}">
+  {% if item.kind != 'new' %}<input type="hidden" name="{{ p }}name" value="{{ item.name }}">{% endif %}
+
+  <div class="quick-head">
+    <label class="inline-check quick-include">
+      <input type="checkbox" name="{{ p }}include" value="1" {% if item.include %}checked{% endif %}
+             aria-label="保存「{{ item.name }}」">
+      <strong>{{ item.name }}</strong>
+    </label>
+    {% if item.from_llm %}<span class="tag ai">AI 解析</span>{% endif %}
+    <span class="grams-field">
+      <input type="number" name="{{ p }}grams" value="{{ item.grams }}" inputmode="decimal" step="0.1" min="0.1"
+             max="{{ max_grams|num(0) }}" placeholder="克数" aria-label="「{{ item.name }}」的克数">
+      <span class="unit">g</span>
+    </span>
+  </div>
+
+  {% if item.error %}<p class="notice err" role="alert">{{ item.error }}</p>{% endif %}
+  {% if item.message %}<p class="notice warn">{{ item.message }}</p>{% endif %}
+
+  {% if item.kind == 'existing' %}
+    {% if item.food %}
+    <input type="hidden" name="{{ p }}food_id" value="{{ item.food.id }}">
+    <p class="quick-match">
+      食物库：{{ food_label(item.food) }}
+      {% if item.food.source == 'ai' %}<span class="tag ai">AI 估算</span>{% endif %}
+      {% if item.preview %}<span class="muted">→ {{ macros_line(item.preview) }}</span>{% endif %}
+    </p>
+    {% endif %}
+
+  {% elif item.kind == 'choose' %}
+    <input type="hidden" name="{{ p }}candidates" value="{{ item.candidates|map(attribute='id')|join(',') }}">
+    <input type="hidden" name="{{ p }}must_choose" value="{{ '1' if item.must_choose else '' }}">
+    <fieldset class="quick-choices">
+      <legend>
+        {% if item.must_choose %}食物库里有多个「{{ item.name }}」，请选择这次吃的是哪一种：
+        {% else %}食物库里没有完全同名的食物。是下面的某一个吗？{% endif %}
+      </legend>
+      {% for f in item.candidates %}
+      <label>
+        <input type="radio" name="{{ p }}food_id" value="{{ f.id }}" {% if item.chosen_id == f.id|string %}checked{% endif %}>
+        {{ food_label(f) }}
+        {% if f.source == 'ai' %}<span class="tag ai">AI 估算</span>{% endif %}
+        <small class="muted">{{ f.kcal|num(0) }} kcal/100g</small>
+      </label>
+      {% endfor %}
+      {% if not item.must_choose %}
+      <label>
+        <input type="radio" name="{{ p }}food_id" value="new"
+               hx-post="/diary/quick/estimate" hx-trigger="change" hx-vals='{"index": "{{ item.index }}"}'
+               hx-target="#quick-item-{{ item.index }}" hx-swap="outerHTML" hx-indicator="#quick-est-{{ item.index }}">
+        都不是，作为新食物「{{ item.name }}」{% if llm_ready is not defined or llm_ready %}（由 AI 估算每 100g 营养值）{% endif %}
+        <span id="quick-est-{{ item.index }}" class="htmx-indicator" aria-busy="true">正在估算…</span>
+      </label>
+      {% endif %}
+    </fieldset>
+
+  {% else %}
+    <input type="hidden" name="{{ p }}ai" value="{{ '1' if item.ai else '' }}">
+    <input type="hidden" name="{{ p }}confidence" value="{{ item.confidence }}">
+    <div class="quick-new">
+      <p class="muted">
+        食物库里没有它。
+        {% if item.ai %}
+        下面是 <span class="tag ai">AI 估算</span> 的每 100g 营养值{% if item.confidence %}（{{ {'high': '把握较大', 'medium': '把握一般', 'low': '把握较小'}.get(item.confidence, '') }}）{% endif %}，请核对、可修改；确认后存入食物库并标记为「AI 估算」。
+        {% else %}请填写每 100g 营养值；确认后存入食物库。{% endif %}
+      </p>
+      {% if item.hint %}<p class="notice warn">{{ item.hint }}</p>{% endif %}
+      <div class="grid">
+        <label>
+          食物名称
+          <input type="text" name="{{ p }}name" value="{{ item.new.name }}" maxlength="100">
+        </label>
+        <label>
+          状态（这组数值对应生重还是熟重）
+          <select name="{{ p }}state" data-sheet-select data-sheet-title="选择状态">
+            {% for key, label in state_labels.items() %}
+            <option value="{{ key }}" {% if item.new.state == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          分类{% if item.ai and item.new.category %}（AI 建议）{% endif %}
+          <select name="{{ p }}category" data-sheet-select data-sheet-title="选择分类">
+            <option value="">未分类</option>
+            {% for c in food_categories %}
+            <option value="{{ c }}" {% if item.new.category == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      {{ per100_fields(item.new, p) }}
+      {{ drink_field(item.new, p, ai_hint=item.ai) }}
+      <label>
+        依据 / 备注
+        <input type="text" name="{{ p }}note" value="{{ item.new.note }}">
+      </label>
+    </div>
+  {% endif %}
+</div>

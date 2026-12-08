@@ -1,0 +1,330 @@
+{% macro delta(value, digits=1) -%}
+{%- if value is none -%}—
+{%- elif value|abs < 0.05 and digits == 1 -%}持平
+{%- else -%}{{ '↑' if value > 0 else '↓' }} {{ value|abs|num(digits) }} kg{%- endif -%}
+{%- endmacro %}
+{% macro info_btn(target_id, label='查看说明') -%}
+<button type="button" class="info-btn mob-only" data-info-toggle="{{ target_id }}" aria-expanded="false" aria-controls="{{ target_id }}" aria-label="{{ label }}"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><path d="M10 9v5M10 6.2h.01"></path></svg></button>
+{%- endmacro %}
+{% set measure_short = {'chest': '胸围', 'waist': '腰围', 'hip': '臀围', 'arm': '上臂', 'thigh': '大腿', 'calf': '小腿'} %}
+<div id="weight-body" data-ctx-date="{{ (selected or today).isoformat() }}" data-range="{{ range_key }}" data-month="{{ nav.key }}" data-day="{{ selected.isoformat() if selected else '' }}">
+  {% include "partials/notice.html" %}
+
+  {% set latest_cell = cells.get(stats.latest.local_date) if stats.latest else none %}
+  <div class="bento w-bento">
+    {# 主卡片：当前体重 + 最近 20 次称重的迷你折线 #}
+    <article class="b-hero tone-food w-hero">
+      <div class="b-head">
+        <h2><span class="b-ic" aria-hidden="true">⚖️</span>当前体重</h2>
+        {% if stats.latest %}<span class="b-chip">{{ '今天' if stats.latest.local_date == today else stats.latest.local_date|md }} 称重</span>{% endif %}
+      </div>
+      {% if stats.latest %}
+      <div class="b-hero-main w-hero-main">
+        <div>
+          <div class="b-big num">{{ stats.latest.weight_kg|num }}<small>kg</small></div>
+          <div class="b-chips">
+            {% if latest_cell and latest_cell.delta is not none %}<span class="b-pill">较上次 {{ delta(latest_cell.delta) }}</span>{% endif %}
+            {% if stats.to_goal is not none %}<span class="b-pill">{% if stats.to_goal|abs < 0.05 %}已达到目标{% else %}距目标还差 {{ stats.to_goal|abs|num }} kg{% endif %}</span>{% endif %}
+          </div>
+        </div>
+        {% if spark %}
+        <figure class="w-spark" role="img" aria-label="最近 20 次称重的走势，最低 {{ spark.low|num }} kg，最高 {{ spark.high|num }} kg">
+          <div class="w-spark-plot">
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+              <polyline points="{{ spark.points }}" fill="none" vector-effect="non-scaling-stroke"></polyline>
+            </svg>
+            <span class="w-spark-dot" style="left: {{ spark.last_x }}%; top: {{ spark.last_y / 40 * 100 }}%"></span>
+          </div>
+          <figcaption><span>最近 20 次</span><span>{{ spark.low|num }} ~ {{ spark.high|num }} kg</span></figcaption>
+        </figure>
+        {% endif %}
+      </div>
+      <div class="b-minis">
+        <div class="b-mini">
+          <div class="b-mini-label">{{ range_change_label }}变化</div>
+          <div class="b-mid num">{{ delta(trend.change) }}</div>
+          <div class="b-mini-foot">{% if trend.count >= 2 %}{{ trend.first|num }} → {{ trend.last|num }} kg · {{ trend.count }} 次称重{% else %}这段时间称重不足 2 次{% endif %}</div>
+        </div>
+        <div class="b-mini">
+          <div class="b-mini-label">趋势（每周）</div>
+          <div class="b-mid num">{{ delta(trend_28d.weekly_kg, 2) }}</div>
+          <div class="b-mini-foot">{% if trend_28d.weekly_kg is none %}{{ trend_28d.reason }}{% else %}按近 28 天称重{% endif %}</div>
+        </div>
+        <div class="b-mini">
+          <div class="b-mini-label">本月称重</div>
+          <div class="b-mid num">{{ month_weigh_ins }}<small>次</small></div>
+          <div class="b-mini-foot">{{ nav.month.month }} 月</div>
+        </div>
+      </div>
+      {% else %}
+      <p class="b-sub">还没有体重记录，记下第一次称重吧。</p>
+      {% endif %}
+      {# 手机端合并进主卡底部的目标进度小节（电脑端隐藏，仍显示独立的目标卡片） #}
+      <div class="w-hero-goal">
+        <div class="w-hg-head">
+          <div class="w-hg-title">
+            <span aria-hidden="true">🎯</span>
+            {% if goal_kg %}
+              <span>目标 {{ goal_kg|num }} kg</span>
+              {% if stats.to_goal is not none %}
+              <span class="w-hg-sep">·</span>
+              <strong class="num food-text">{% if stats.to_goal|abs < 0.05 %}已达到{% elif stats.to_goal > 0 %}还差 {{ stats.to_goal|num }} kg{% else %}已低于目标 {{ stats.to_goal|abs|num }} kg{% endif %}</strong>
+              {% endif %}
+            {% else %}
+              <span>目标体重</span>
+            {% endif %}
+          </div>
+          {% if deadline %}<span class="w-hg-chip">期限 {{ deadline|md }} · 剩 {{ (deadline - today).days }} 天</span>{% endif %}
+        </div>
+        {% if stats.to_goal is not none %}
+          {% if goal_progress %}
+          <div class="b-bar w-goal-bar"><span style="width: {{ goal_progress.percent|round(1) }}%"></span></div>
+          <div class="w-hg-sub">从 {{ goal_progress.start_kg|num }} kg（{{ goal_progress.start_date|md }}）开始，已{{ '减' if goal_progress.done_kg >= 0 else '增' }} {{ goal_progress.done_kg|abs|num }} kg · 完成 {{ goal_progress.percent|num(0) }}%</div>
+          {% endif %}
+          {% if projection and projection.projected_date %}
+          <div class="w-hg-sub">按近 28 天速度预计 {{ projection.projected_date|md }} 达标
+            {%- if projection.days_vs_target is not none %}（{% if projection.days_vs_target < 0 %}早 {{ -projection.days_vs_target }} 天{% elif projection.days_vs_target > 0 %}晚 {{ projection.days_vs_target }} 天{% else %}正好{% endif %}）{% endif %}</div>
+          {% elif projection and projection.weigh_ins >= 3 and projection.reason %}
+          <div class="w-hg-sub">{{ projection.reason }}</div>
+          {% endif %}
+        {% else %}
+          <div class="w-hg-sub">还没有设定目标体重，可以到 <a href="/settings">设置</a> 里填写。</div>
+        {% endif %}
+      </div>
+    </article>
+
+    {# 记录体重 #}
+    <article class="card b-card span-2 w-record">
+      <div class="b-head"><h2><span class="b-ic" aria-hidden="true">✏️</span>记录体重</h2></div>
+      <form class="weight-form" hx-post="/weight" hx-target="#weight-body" hx-swap="outerHTML">
+        <input type="hidden" name="range" value="{{ range_key }}">
+        <input type="hidden" name="month" value="{{ nav.key }}">
+        <input type="hidden" name="day" value="{{ selected.isoformat() if selected else '' }}">
+        <label class="w-rec-date">
+          <span class="w-desk-lbl">日期</span>
+          <input type="date" name="date" value="{{ form_date }}" max="{{ today.isoformat() }}" data-short-date required>
+        </label>
+        <label class="w-rec-kg">
+          <span class="w-desk-lbl">体重（kg）</span>
+          <span class="w-unit-wrap">
+            <input type="number" name="weight_kg" value="{{ form_weight }}" inputmode="decimal" step="0.01"
+                   min="{{ min_kg|num(0) }}" max="{{ max_kg|num(0) }}" placeholder="{{ stats.latest.weight_kg|num if stats.latest else '如 75.4' }}" required>
+            <span class="w-in-unit" aria-hidden="true">kg</span>
+          </span>
+        </label>
+        <button type="submit">记录</button>
+        {{ info_btn('weight-record-tip', '记录体重说明') }}
+      </form>
+      <small id="weight-record-tip" class="muted info-tip-panel mob-collapsible" data-info-panel>每天一条；同一天再次记录会覆盖之前的值。</small>
+    </article>
+
+    {# 目标进度 #}
+    <article class="card b-card span-2 w-goal">
+      <div class="b-head">
+        <h2><span class="b-ic" aria-hidden="true">🎯</span>{% if goal_kg %}距目标 {{ goal_kg|num }} kg{% else %}目标体重{% endif %}</h2>
+        {% if deadline %}<span class="b-chip">期限 {{ deadline|md }} · 剩 {{ (deadline - today).days }} 天</span>{% endif %}
+      </div>
+      {% if stats.to_goal is not none %}
+      <div class="b-mid num food-text">
+        {% if stats.to_goal|abs < 0.05 %}已达到{% elif stats.to_goal > 0 %}还差 {{ stats.to_goal|num }} kg{% else %}已低于目标 {{ stats.to_goal|abs|num }} kg{% endif %}
+      </div>
+      {% if goal_progress %}
+      <div class="b-bar w-goal-bar"><span style="width: {{ goal_progress.percent|round(1) }}%"></span></div>
+      <div class="b-sub">从 {{ goal_progress.start_kg|num }} kg（{{ goal_progress.start_date|md }}）开始，已{{ '减' if goal_progress.done_kg >= 0 else '增' }} {{ goal_progress.done_kg|abs|num }} kg · 完成 {{ goal_progress.percent|num(0) }}%</div>
+      {% endif %}
+      {% if projection and projection.projected_date %}
+      <div class="b-sub">按近 28 天速度预计 {{ projection.projected_date|md }} 达标
+        {%- if projection.days_vs_target is not none %}（{% if projection.days_vs_target < 0 %}早 {{ -projection.days_vs_target }} 天{% elif projection.days_vs_target > 0 %}晚 {{ projection.days_vs_target }} 天{% else %}正好{% endif %}）{% endif %}</div>
+      {% elif projection and projection.weigh_ins >= 3 and projection.reason %}
+      <div class="b-sub">{{ projection.reason }}</div>
+      {% endif %}
+      {% else %}
+      <p class="b-sub">还没有设定目标体重，可以到 <a href="/settings">设置</a> 里填写。</p>
+      {% endif %}
+    </article>
+  </div>
+
+  <article class="card viz-root chart-card tone-food w-chart">
+    <div class="tile-head">
+      <h2><span class="b-ic" aria-hidden="true">📈</span>体重趋势{% if chart %}{{ info_btn('weight-chart-tip', '趋势图说明') }}{% endif %}</h2>
+      <nav class="range-row" aria-label="时间范围">
+        {% for key, label in ranges %}
+        <a href="/weight?range={{ key }}&amp;month={{ nav.key }}" {% if key == range_key %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {% if chart %}
+    <div class="chart-box">
+      <canvas data-chart="weight-chart-data" role="img"
+              aria-label="体重趋势图：每次称重的体重和趋势线。具体数值见下方表格。"></canvas>
+    </div>
+    <script type="application/json" id="weight-chart-data">{{ chart|tojson }}</script>
+    <p id="weight-chart-tip" class="muted chart-note info-tip-panel mob-collapsible" data-info-panel>圆点是每次实际称重；称重 3 次以上时画一条趋势线（线性拟合），用来看方向、忽略单次波动。</p>
+    {% else %}
+    <p class="muted empty">这个时间范围内还没有体重记录。</p>
+    {% endif %}
+  </article>
+
+  <article class="card month-card w-month" id="weight-month" data-swipe-month data-swipe-target="#weight-body"
+           data-swipe-prev="/weight/body?range={{ range_key }}&amp;month={{ nav.prev }}"{% if nav.next %} data-swipe-next="/weight/body?range={{ range_key }}&amp;month={{ nav.next }}"{% endif %}>
+    <div class="month-head">
+      <div class="month-nav">
+        <a role="button" class="secondary outline small" href="/weight?range={{ range_key }}&amp;month={{ nav.prev }}" aria-label="上个月"
+           hx-get="/weight/body?range={{ range_key }}&amp;month={{ nav.prev }}" hx-target="#weight-body" hx-swap="outerHTML">‹</a>
+        <h2>{{ nav.month.year }} 年 {{ nav.month.month }} 月{{ info_btn('weight-month-tip', '月历说明') }}</h2>
+        {% if nav.next %}
+        <a role="button" class="secondary outline small" href="/weight?range={{ range_key }}&amp;month={{ nav.next }}" aria-label="下个月"
+           hx-get="/weight/body?range={{ range_key }}&amp;month={{ nav.next }}" hx-target="#weight-body" hx-swap="outerHTML">›</a>
+        <a class="today-link" href="/weight?range={{ range_key }}" hx-get="/weight/body?range={{ range_key }}" hx-target="#weight-body" hx-swap="outerHTML">回到本月</a>
+        {% else %}
+        <span role="button" class="secondary outline small" aria-disabled="true">›</span>
+        {% endif %}
+      </div>
+      <span class="muted">{% if month_weigh_ins %}本月称重 {{ month_weigh_ins }} 次{% else %}本月还没有称重{% endif %}</span>
+    </div>
+    <div class="month-grid weight-cells" role="grid" aria-label="{{ nav.month.year }} 年 {{ nav.month.month }} 月的体重与围度记录">
+      {% for w in "一二三四五六日" %}<div class="month-weekday" role="columnheader">周{{ w }}</div>{% endfor %}
+      {% for week in nav.weeks %}{% for d in week %}
+      {% set c = cells.get(d) %}
+      {% if d.month != nav.month.month %}
+      <div class="month-cell out" role="gridcell"></div>
+      {% elif d > today %}
+      <div class="month-cell future" role="gridcell"><span class="cell-num">{{ d.day }}</span></div>
+      {% else %}
+      <a class="month-cell{{ ' has' if c }}{{ ' today' if d == today }}{{ ' selected' if d == selected }}" role="gridcell"
+         href="/weight?range={{ range_key }}&amp;month={{ nav.key }}&amp;day={{ d.isoformat() }}"
+         hx-get="/weight/body?range={{ range_key }}&amp;month={{ nav.key }}&amp;day={{ d.isoformat() }}" hx-target="#weight-body" hx-swap="outerHTML"
+         {% if d == selected %}aria-current="date"{% endif %}>
+        <span class="cell-num">{{ d.day }}{% if d == today %} <small>今天</small>{% endif %}</span>
+        {% if c and c.weight %}
+        <span class="cell-main">{{ c.weight.weight_kg|num }} <small>kg</small></span>
+        <span class="cell-line">{% if c.delta is none %}第一次称重{% else %}较上次 {{ delta(c.delta) }}{% endif %}</span>
+        {% endif %}
+        {% if c and c.girths %}<span class="cell-sub">围度 {{ c.girths|length }} 项</span>{% endif %}
+      </a>
+      {% endif %}
+      {% endfor %}{% endfor %}
+    </div>
+
+    {% if selected %}
+    {% set c = selected_cell %}
+    <section class="day-detail">
+      <header class="exercise-day-head">
+        <strong>{{ selected.month }} 月 {{ selected.day }} 日 <small class="muted">{{ selected|weekday }}{% if selected == today %} · 今天{% endif %}</small></strong>
+        {% if not c %}<span class="muted">这天没有记录，可以在上面的「体重」或下面的「围度」里填写</span>{% endif %}
+      </header>
+      {% if c and c.weight %}
+      <div class="day-line" data-weight-line>
+        <span class="day-line-view">体重 <strong>{{ c.weight.weight_kg|num(2) }}</strong> kg
+          <small class="muted">· {% if c.delta is none %}第一次称重{% else %}较上次 {{ delta(c.delta) }}{% endif %} · {{ source_labels.get(c.weight.source, c.weight.source) }}</small></span>
+        <span class="day-line-view day-line-acts">
+          <button type="button" class="link-button" data-weight-edit-open aria-label="修改 {{ selected|md }} 的体重">修改</button>
+          <button type="button" class="link-button danger-text"
+                  hx-post="/weight/delete" hx-vals='{{ {"date": selected.isoformat(), "range": range_key, "month": nav.key, "day": selected.isoformat()}|tojson }}'
+                  hx-target="#weight-body" hx-swap="outerHTML">删除</button>
+        </span>
+        {#- 就地修改：点「修改」把这一行变成输入框（预填原值）+ 保存，和上面的记录表单走同一个保存（覆盖这天的值，给撤销条） -#}
+        <form class="day-line-edit" hidden hx-post="/weight" hx-target="#weight-body" hx-swap="outerHTML">
+          <input type="hidden" name="range" value="{{ range_key }}">
+          <input type="hidden" name="month" value="{{ nav.key }}">
+          <input type="hidden" name="day" value="{{ selected.isoformat() }}">
+          <input type="hidden" name="date" value="{{ selected.isoformat() }}">
+          <span class="day-line-edit-lbl">体重</span>
+          <span class="w-unit-wrap">
+            <input type="number" name="weight_kg" value="{{ c.weight.weight_kg|num(2) }}" inputmode="decimal" step="0.01"
+                   min="{{ min_kg|num(0) }}" max="{{ max_kg|num(0) }}" required aria-label="{{ selected|md }} 的体重（kg）" data-weight-edit-input>
+            <span class="w-in-unit" aria-hidden="true">kg</span>
+          </span>
+          <button type="submit" class="small">保存</button>
+          <button type="button" class="link-button" data-weight-edit-cancel>取消</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if c and c.girths %}
+      <div class="day-line">
+        <span>围度
+          {% for key, label in measure_kinds if key in c.girths %}<span class="girth-item">{{ label }} <strong>{{ c.girths[key]|num }}</strong> cm</span>{% endfor %}
+        </span>
+        <button type="button" class="link-button danger-text"
+                hx-post="/measurements/delete" hx-vals='{{ {"date": selected.isoformat(), "range": range_key, "month": nav.key, "day": selected.isoformat()}|tojson }}'
+                hx-target="#weight-body" hx-swap="outerHTML">删除</button>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+    <p id="weight-month-tip" class="muted chart-note info-tip-panel mob-collapsible" data-info-panel>点某一天查看或删除当天的记录；选中的日期会填进体重和围度表单。</p>
+  </article>
+
+  <article class="card w-measure" id="measurements">
+    <div class="b-head"><h2><span class="b-ic" aria-hidden="true">📏</span>围度{{ info_btn('weight-measure-tip', '围度记录说明') }}</h2></div>
+    {% if measure_error %}<p class="notice err" role="alert">{{ measure_error }}</p>{% endif %}
+    {% if measure_notice %}<p class="notice ok" role="status">{{ measure_notice }}</p>{% endif %}
+    {% set summaries, measure_rows = measure_overview %}
+    {% if measure_rows %}
+    <div class="measure-minis">
+      {% for s in summaries if s.latest is not none %}
+      <div class="b-mini">
+        <div class="b-mini-label">{{ s.label }} · {{ s.latest_date|md }}</div>
+        <div class="b-mid num">{{ s.latest|num }}<small>cm</small></div>
+        <div class="b-mini-foot">
+          {% if s.change is none %}仅一次记录
+          {% elif s.change|abs < 0.05 %}较 {{ s.first_date|md }} 持平
+          {% else %}较 {{ s.first_date|md }} {{ '↑' if s.change > 0 else '↓' }} {{ s.change|abs|num }} cm{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <form class="weight-form measure-form" hx-post="/measurements" hx-target="#weight-body" hx-swap="outerHTML">
+      <input type="hidden" name="range" value="{{ range_key }}">
+      <input type="hidden" name="month" value="{{ nav.key }}">
+      <input type="hidden" name="day" value="{{ selected.isoformat() if selected else '' }}">
+      <label class="w-m-date">
+        <span class="w-desk-lbl">日期</span>
+        <input type="date" name="date" value="{{ measure_date }}" max="{{ today.isoformat() }}" data-short-date required>
+      </label>
+      {% for key, label in measure_kinds %}
+      <label class="w-m-field">
+        <span class="w-m-lbl">{{ label }}<span class="w-desk-unit">（cm）</span></span>
+        <span class="w-unit-wrap">
+          <input type="number" name="{{ key }}" value="{{ measure_values.get(key, '') }}" inputmode="decimal" step="0.1"
+                 min="{{ min_cm|num(0) }}" max="{{ max_cm|num(0) }}">
+          <span class="w-in-unit" aria-hidden="true">cm</span>
+        </span>
+      </label>
+      {% endfor %}
+      <button type="submit">记录</button>
+    </form>
+    <small id="weight-measure-tip" class="muted measure-hint info-tip-panel mob-collapsible" data-info-panel>只填这次量了的部位，留空的不会改动；同一天同一部位再次记录会覆盖。</small>
+
+    {% if measure_rows %}
+    <div class="table-wrap">
+      <table class="data-table w-measure-table">
+        <thead>
+          <tr><th>日期</th>{% for key, label in measure_kinds %}<th class="num"><span class="w-desk-only">{{ label }}</span><span class="w-mob-only">{{ measure_short.get(key, label[:1]) }}</span></th>{% endfor %}<th></th></tr>
+        </thead>
+        <tbody>
+          {% for day, values in measure_rows %}
+          <tr{% if loop.index > 5 %} class="w-m-extra"{% endif %}>
+            <td class="w-m-date-col"><span class="w-desk-only">{{ day.isoformat() }} <small class="muted">{{ day|weekday }}</small></span><span class="w-mob-only">{{ day|md }}</span></td>
+            {% for key, label in measure_kinds %}
+            <td class="num">{% if key in values %}{{ values[key]|num }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            {% endfor %}
+            <td class="num w-m-del-col">
+              <button type="button" class="link-button danger-text w-m-del-btn" aria-label="删除 {{ day.isoformat() }} 围度记录"
+                      hx-post="/measurements/delete" hx-vals='{{ {"date": day.isoformat(), "range": range_key, "month": nav.key, "day": selected.isoformat() if selected else ""}|tojson }}'
+                      hx-target="#weight-body" hx-swap="outerHTML"><span class="w-desk-only">删除</span><span class="w-mob-only" aria-hidden="true">✕</span></button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if measure_rows|length > 5 %}
+    <button type="button" class="w-m-more-btn" data-measure-toggle data-total="{{ measure_rows|length }}" aria-expanded="false">展开全部（{{ measure_rows|length }} 条）</button>
+    {% endif %}
+    {% else %}
+    <p class="muted empty">还没有围度记录。</p>
+    {% endif %}
+  </article>
+</div>

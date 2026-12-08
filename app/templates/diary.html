@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% set folder = ("diary", "diary") %}
+{% block body_class %} page-diary{% endblock %}
+{% block title %}饮食 {{ day.isoformat() }} · {{ app_name }}{% endblock %}
+{% block content %}
+{% include "partials/diary_day.html" %}
+{% endblock %}

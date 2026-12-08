@@ -1,0 +1,77 @@
+<article id="plans-cal" class="card plans-cal-card"{% if oob %} hx-swap-oob="outerHTML"{% endif %} data-swipe-month data-swipe-target="#plans-cal"
+         data-swipe-prev="/plans/calendar?plan={{ cal.plan.id }}&amp;month={{ cal.nav.prev }}"{% if cal.nav.next %} data-swipe-next="/plans/calendar?plan={{ cal.plan.id }}&amp;month={{ cal.nav.next }}"{% endif %}>
+  <div class="plans-cal-top">
+    <div class="plans-cal-head">
+      <h2>{{ cal.title }}</h2>
+      <div class="plans-cal-switch" role="tablist" aria-label="切换查看计划月历">
+        {% for tab in cal_tabs %}
+        <button type="button"
+                class="plans-cal-tab{{ ' on' if tab.id == cal.plan.id }}"
+                title="{{ tab.name }}"
+                hx-get="/plans/calendar?plan={{ tab.id }}&month={{ cal.nav.key }}"
+                hx-target="#plans-cal" hx-swap="outerHTML">{{ tab.emoji }} {{ tab.short }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="plans-cal-stats">
+      {% if cal.plan.kind == 'water' %}
+        <span>达标 <b class="num">{{ cal.stat_ok }}</b> / {{ cal.stat_due }} 天</span>
+        <span>日均 <b class="num">{% if cal.avg_water_ml is not none %}{{ cal.avg_water_ml|num(0) }}{% else %}—{% endif %}</b> ml</span>
+        <span>连续达标 <b class="num">{{ cal.streak }}</b> 天</span>
+      {% else %}
+        <span>完成 <b class="num">{{ cal.stat_ok }}</b> / {{ cal.stat_due }} 天</span>
+        <span>连续 <b class="num">{{ cal.streak }}</b> 天</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="pcal">
+    <span class="wd">一</span><span class="wd">二</span><span class="wd">三</span><span class="wd">四</span><span class="wd">五</span><span class="wd">六</span><span class="wd">日</span>
+    {% for cell in cal.cells %}
+      {% if cell.blank %}
+      <div class="c blank"></div>
+      {% elif cell.editable %}
+      <button type="button"
+              class="c c-edit{% if cell.status in ('ok', 'part', 'miss', 'rest') %} {{ cell.status }}{% elif cell.status == 'future' %} fut{% endif %}{{ ' today' if cell.is_today }}"
+              data-plan-day-trigger
+              data-day="{{ cell.day.isoformat() }}"
+              aria-label="{{ cell.aria_label }}"
+              hx-get="/plans/{{ cal.plan.id }}/day?date={{ cell.day.isoformat() }}"
+              hx-target="#plans-day-pop" hx-swap="innerHTML">
+        <span class="n num">{{ cell.num }}</span>
+        {% if cell.value %}<span class="v num">{{ cell.value }}</span>{% endif %}
+      </button>
+      {% else %}
+      <div class="c{% if cell.status in ('ok', 'part', 'miss', 'rest') %} {{ cell.status }}{% elif cell.status == 'future' %} fut{% endif %}{{ ' today' if cell.is_today }}">
+        <span class="n num">{{ cell.num }}</span>
+        {% if cell.value %}<span class="v num">{{ cell.value }}</span>{% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="plans-cal-legend">
+    {% if cal.plan.kind == 'water' %}
+      <span><i class="lg-ok"></i>达到 {{ cal.water_goal|num(0) }} ml</span>
+      <span><i class="lg-part"></i>未达标</span>
+      <span><i class="lg-miss"></i>未喝</span>
+      <span class="lg-unit">格内数字单位：ml</span>
+    {% else %}
+      <span><i class="lg-ok"></i>完成</span>
+      <span><i class="lg-part"></i>部分完成</span>
+      <span><i class="lg-miss"></i>漏做</span>
+    {% endif %}
+    <span class="plans-cal-nav">
+      <a href="/plans?plan={{ cal.plan.id }}&month={{ cal.nav.prev }}"
+         hx-get="/plans/calendar?plan={{ cal.plan.id }}&month={{ cal.nav.prev }}"
+         hx-target="#plans-cal" hx-swap="outerHTML">‹ 上月</a>
+      {% if cal.nav.next %}
+      <a href="/plans?plan={{ cal.plan.id }}&month={{ cal.nav.next }}"
+         hx-get="/plans/calendar?plan={{ cal.plan.id }}&month={{ cal.nav.next }}"
+         hx-target="#plans-cal" hx-swap="outerHTML">下月 ›</a>
+      {% else %}
+      <span class="disabled">下月 ›</span>
+      {% endif %}
+    </span>
+  </div>
+</article>

@@ -1,0 +1,113 @@
+{% from "partials/macros.html" import food_tags %}
+{%- macro sort_head(key, label, numeric=false) -%}
+{%- set active = fq.sort == key -%}
+{%- set next_desc = (not fq.desc) if active else (key != 'name') -%}
+<th scope="col" class="{{ 'num' if numeric }}{{ ' sorted' if active }}"
+    {% if active %}aria-sort="{{ 'descending' if fq.desc else 'ascending' }}"{% endif %}>
+  <a href="/foods?{{ qs(sort=key, desc=next_desc, page=1) }}"
+     hx-get="/foods/table?{{ qs(sort=key, desc=next_desc, page=1) }}" hx-target="#food-table" hx-swap="outerHTML">
+    {{ label }}{% if active %}<span class="sort-mark">{{ '↓' if fq.desc else '↑' }}</span>{% endif %}
+  </a>
+</th>
+{%- endmacro -%}
+<div id="food-table">
+<form method="post" action="/foods/bulk" class="card food-table-card" data-replace-history>
+  <input type="hidden" name="back" value="/foods?{{ qs() }}">
+  <div class="table-toolbar">
+    <span class="muted">
+      共 {{ result.total }} 条{% if fq.sort == 'use' %} · 按常用排序{% else %} · 按{{ sorts[fq.sort] }}{{ '倒序' if fq.desc else '正序' }}{% endif %}
+      {% if fq.sort != 'use' %}· <a href="/foods?{{ qs(sort='use', desc=true, page=1) }}"
+         hx-get="/foods/table?{{ qs(sort='use', desc=true, page=1) }}" hx-target="#food-table" hx-swap="outerHTML">恢复按常用</a>{% endif %}
+    </span>
+    <div class="m-list-ctrl">
+      <label class="inline-check m-check-all"><input type="checkbox" data-check-all="ids" aria-label="全选本页"> 全选</label>
+      <div class="m-sort-pills" aria-label="排序方式">
+        {% for skey, slabel in (('use', '常用'), ('name', '名称'), ('kcal', '热量'), ('protein', '蛋白')) %}
+        {% set s_active = fq.sort == skey %}
+        {% set s_next = (not fq.desc) if s_active else (skey != 'name') %}
+        <a class="m-sort-pill{{ ' is-on' if s_active }}"
+           href="/foods?{{ qs(sort=skey, desc=s_next, page=1) }}"
+           hx-get="/foods/table?{{ qs(sort=skey, desc=s_next, page=1) }}"
+           hx-target="#food-table" hx-swap="outerHTML">{{ slabel }}{% if s_active and skey != 'use' %}{{ '↓' if fq.desc else '↑' }}{% endif %}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <span class="bulk-bar" aria-live="polite">
+      <span class="bulk-count"></span>
+      <select name="action" aria-label="批量操作" data-sheet-select>
+        <option value="">对勾选的食物…</option>
+        {% for key, label in bulk_actions.items() %}
+        {% if not (key == 'activate' and not fq.inactive) and not (key == 'deactivate' and fq.inactive) %}
+        <option value="{{ key }}">{{ label }}</option>
+        {% endif %}
+        {% endfor %}
+      </select>
+      <select name="category" aria-label="设为分类" data-sheet-select>
+        <option value="">（设分类时选）</option>
+        {% for c in food_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="secondary">执行</button>
+    </span>
+  </div>
+  <div class="table-wrap">
+  <table class="food-table">
+    <thead>
+      <tr>
+        <th scope="col" class="check"><input type="checkbox" data-check-all="ids" aria-label="全选本页"></th>
+        <th scope="col" class="star-col"><span class="visually-hidden">收藏</span></th>
+        {{ sort_head('name', '名称') }}
+        <th scope="col">分类</th>
+        {{ sort_head('kcal', '热量 kcal', true) }}
+        {{ sort_head('protein', '蛋白质', true) }}
+        <th scope="col" class="num">脂肪</th>
+        <th scope="col" class="num">碳水</th>
+        {{ sort_head('count', '使用次数', true) }}
+        {{ sort_head('last', '最近使用', true) }}
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in result.foods %}
+      <tr>
+        <td class="check"><input type="checkbox" name="ids" value="{{ f.id }}" aria-label="勾选 {{ f.name }}"></td>
+        <td class="star-col">{% include "partials/food_star.html" %}</td>
+        <td class="name">
+          <span class="food-name-line"><a href="/foods/{{ f.id }}">{{ f.name }}</a>{% if f.drink_water_pct is not none %}<span class="drink-drop" title="饮品：每 100g 计入 {{ f.drink_water_pct|num(0) }} ml 饮水" aria-label="饮品（每 100g 计入 {{ f.drink_water_pct|num(0) }} ml）"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>{% endif %} {{ food_tags(f) }}</span>
+          {% if f.aliases %}<small class="name-sub">别名：{{ f.alias_text }}</small>{% endif %}
+          <span class="m-food-meta">
+            {% if f.category %}<span class="cat-chip">{{ f.category }}</span>{% else %}<span class="cat-chip none">未分类</span>{% endif %}
+            {% if f.aliases %}<span class="m-food-alias">· {{ f.alias_text }}</span>{% endif %}
+          </span>
+        </td>
+        <td class="cat-col">{% if f.category %}<span class="cat-chip">{{ f.category }}</span>{% else %}<span class="cat-chip none">未分类</span>{% endif %}</td>
+        <td class="num kcal"><span class="kcal-val">{{ f.kcal|num(0) }}</span><span class="m-kcal-u">kcal / 100 g</span></td>
+        <td class="num m-p">{{ f.protein|num }}</td>
+        <td class="num m-f">{{ f.fat|num }}</td>
+        <td class="num m-c">{{ f.carbs|num }}</td>
+        {% set u = result.usage.get(f.id, (0, none)) %}
+        <td class="num">{{ u[0] or '—' }}</td>
+        <td class="num muted">{% if u[1] %}{{ u[1]|md }}{% else %}—{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="10" class="empty muted">
+        {% if fq.q %}没有找到「{{ fq.q }}」。<a href="/foods/new?name={{ fq.q|urlencode }}">新建这个食物</a>
+        {% else %}没有符合条件的食物。{% endif %}
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if result.pages > 1 %}
+  <nav class="pager" aria-label="翻页">
+    {% for page in range(1, result.pages + 1) %}
+    {% if page == 1 or page == result.pages or (page - result.page)|abs <= 2
+          or ((page - result.page)|abs == 3 and page in (2, result.pages - 1)) %}
+    <a href="/foods?{{ qs(page=page) }}" hx-get="/foods/table?{{ qs(page=page) }}" hx-target="#food-table" hx-swap="outerHTML"
+       {% if page == result.page %}aria-current="page"{% endif %}>{{ page }}</a>
+    {% elif (page - result.page)|abs == 3 %}<span class="muted">…</span>{% endif %}
+    {% endfor %}
+    <span class="muted">每页 50 条</span>
+  </nav>
+  {% endif %}
+</form>
+</div>
+{% if oob %}{% include "partials/food_filter_sort.html" %}{% endif %}

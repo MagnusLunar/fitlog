@@ -1,0 +1,91 @@
+{% from "partials/macros.html" import info_btn %}
+{#- 减重计划：在"目标"表单里。改了日期 / 速度 / 目标体重 / 每日热量会重算这一块（不保存）。 -#}
+<fieldset id="goal-plan" class="goal-plan">
+  <legend>减重计划</legend>
+  {% set mode = (plan.mode if plan else goals.pace_mode) or "date" %}
+  <input type="hidden" name="pace_mode" value="{{ mode }}">
+  <div class="grid">
+    <label>
+      <span class="fm-lbl-row">目标日期{{ info_btn('st-date-tip', '目标日期说明') }}</span>
+      <input type="date" name="target_date"
+             {% if min_target_date %}min="{{ min_target_date.isoformat() }}"{% endif %}
+             value="{{ plan.target_date.isoformat() if plan and plan.target_date else (goals.target_date or '') }}"
+             hx-post="/settings/goals/plan" hx-trigger="change" hx-target="#goal-plan" hx-swap="outerHTML"
+             hx-include="closest form" hx-vals='{"pace_mode": "date"}'>
+      <small id="st-date-tip" class="info-tip-panel mob-collapsible">{% if plan and not plan.error and mode == "rate" %}按每周减重推算{% else %}填了日期，每周减重自动换算{% endif %}</small>
+    </label>
+    <label>
+      <span class="fm-lbl-row">每周减重（kg）{{ info_btn('st-rate-tip', '每周减重说明') }}</span>
+      <input type="number" name="weekly_loss_kg" inputmode="decimal" step="0.01" min="0.01" max="5"
+             value="{{ (plan.weekly_kg|num(2)) if plan and plan.weekly_kg else (goals.weekly_loss_kg|num(2) if goals.weekly_loss_kg else '') }}"
+             hx-post="/settings/goals/plan" hx-trigger="change" hx-target="#goal-plan" hx-swap="outerHTML"
+             hx-include="closest form" hx-vals='{"pace_mode": "rate"}'>
+      <small id="st-rate-tip" class="info-tip-panel mob-collapsible">{% if plan and not plan.error and mode == "date" %}按目标日期推算{% else %}填了速度，目标日期自动换算{% endif %}</small>
+    </label>
+  </div>
+
+  {% if plan_error %}
+  <p class="notice err" role="alert">{{ plan_error }}</p>
+  {% elif plan and plan.error %}
+  <p class="notice warn" role="status">{{ plan.error }}</p>
+  {% elif plan %}
+  <div class="plan-grid">
+    <div class="plan-cell">
+      <span class="plan-label">还要减</span>
+      <span class="plan-value">{{ plan.to_lose_kg|num(1) }} <small>kg</small></span>
+      <span class="muted">{{ plan.current_kg|num }} → {{ plan.target_kg|num }} kg，剩 {{ plan.days_left }} 天</span>
+    </div>
+    <div class="plan-cell">
+      <span class="plan-label">每周</span>
+      <span class="plan-value">−{{ plan.weekly_kg|num(2) }} <small>kg</small></span>
+      <span class="muted">占体重的 {{ plan.pct|num(2) }}%</span>
+    </div>
+    <div class="plan-cell">
+      <span class="plan-label">每日缺口</span>
+      <span class="plan-value">{{ plan.daily_deficit|num(0) }} <small>kcal</small></span>
+      <span class="muted">每周 kg × 7700 ÷ 7</span>
+    </div>
+    <div class="plan-cell">
+      <span class="plan-label">维持热量</span>
+      {% if plan.maintenance_kcal is not none %}
+      <span class="plan-value">{{ plan.maintenance_kcal|num(0) }} <small>kcal</small></span>
+      <span class="muted">{{ source_labels[plan.maintenance_source] }}
+        {%- if plan.maintenance_source == "formula" and maint and maint.avg_exercise_kcal is not none %}：BMR × 活动系数 + 近 {{ maint.window_days }} 天平均运动 {{ maint.avg_exercise_kcal|num(0) }} kcal{% endif %}
+        {%- if plan.maintenance_source == "adaptive" %}：近 {{ maint.window_days if maint else 28 }} 天摄入与体重变化{% endif %}</span>
+      {% else %}
+      <span class="plan-value">—</span>
+      <span class="muted">填写个人资料后才能估算</span>
+      {% endif %}
+    </div>
+    <div class="plan-cell plan-suggest">
+      <span class="plan-label">建议每日摄入</span>
+      {% if plan.suggested_kcal is not none %}
+      <span class="plan-value">{{ plan.suggested_kcal|num(0) }} <small>kcal</small></span>
+      <button type="button" class="secondary outline small" data-fill-name="kcal" data-fill-value="{{ plan.suggested_kcal|num(0) }}">
+        采用建议
+      </button>
+      {% else %}
+      <span class="plan-value">—</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if plan.maintenance_source == "formula" and maint and maint.adaptive_reason %}
+  <p class="muted">没有用实测反推：{{ maint.adaptive_reason }}</p>
+  {% endif %}
+  <p class="muted">
+    建议速度：每周减体重的 0.5%–1%，即 {{ plan.suggest_min_kg|num(2) }}–{{ plan.suggest_max_kg|num(2) }} kg，
+    对应在 {{ plan.suggest_date_early|md }} 到 {{ plan.suggest_date_late|md }} 之间达标。
+    {% if plan.bmr %}基础代谢约 {{ plan.bmr|num(0) }} kcal。{% endif %}
+  </p>
+  {% for level, message in plan.risk.messages %}
+  <p class="notice {{ 'err' if level == 'warning' else 'warn' }}" role="status">
+    <strong>{{ '警告' if level == 'warning' else '提醒' }}</strong>：{{ message }}
+  </p>
+  {% endfor %}
+  {% if plan.risk.messages %}<p class="muted">只是提示，不影响保存。</p>{% endif %}
+  {% elif goals.target_weight_kg %}
+  <p class="muted">填目标日期或每周减重中的一个，另一个会自动换算，并算出每日缺口和建议摄入。</p>
+  {% else %}
+  <p class="muted">先填目标体重，再填目标日期或每周减重。</p>
+  {% endif %}
+</fieldset>

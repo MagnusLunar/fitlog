@@ -1,0 +1,11 @@
+{% set _sel_q = '' if is_today else '?date=' ~ selected.isoformat() %}
+<a id="home-water-mobile" class="card hm-mini" href="/diary{{ _sel_q }}#diary-water">
+  <div class="h"><svg class="hm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6 6.5 6 10.5a6 6 0 0 1-12 0c0-4 6-10.5 6-10.5z"/></svg>饮水</div>
+  <div class="hm-mini-v"><span class="v num">{{ water.ml|num(0) }}</span><span class="hm-u">/{{ water.goal|num(0) }}</span><span class="u">ml</span></div>
+  <div class="hm-wbar"><i style="width:{{ [water.percent, 100]|min|round(1) }}%"></i></div>
+  <div class="ft">
+    {% if water.goal and water.ml < water.goal %}还差 {{ (water.goal - water.ml)|num(0) }} ml
+    {% elif water.goal %}已达标
+    {% else %}{{ '今日饮水' if is_today else '当日饮水' }}{% endif %}
+  </div>
+</a>

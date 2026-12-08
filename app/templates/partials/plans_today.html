@@ -1,0 +1,156 @@
+<article id="plans-today" class="card plans-today-card"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
+  {% if not today_view.has_plans %}
+  <div class="plans-empty">
+    <div class="plans-empty-ic" aria-hidden="true">📋</div>
+    <h2>还没有计划</h2>
+    <p class="muted" data-app-text="建立每日打卡或饮水计划，到点时用手机通知提醒你。">建立每日打卡或饮水计划，到点时通过浏览器通知提醒你。</p>
+    <div class="plans-empty-main">
+      <a role="button" href="/plans/new">新建计划</a>
+    </div>
+    <div class="plans-quick-wrap">
+      <div class="plans-quick-title">或一键添加常用计划</div>
+      <div class="plans-quick-btns">
+        <form method="post" action="/plans/quick/water" data-replace-history>
+          <button type="submit" class="secondary outline plans-quick-btn">💧 饮水（每天 {{ today_view.default_water_count }} 次提醒）</button>
+        </form>
+        <form method="post" action="/plans/quick/rehab" data-replace-history>
+          <button type="submit" class="secondary outline plans-quick-btn">🩹 肩部康复训练（每天 20:00）</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="plans-sec-head">
+    <h2>今天</h2>
+    <span class="plans-meta">完成 {{ today_view.completed_total }} / {{ today_view.scheduled_total }} 个计划</span>
+  </div>
+
+  {% if not today_view.allday_rows and not today_view.timeline_rows %}
+  <p class="muted plans-all-rest">今天没有安排的计划，好好休息吧。</p>
+  {% else %}
+  <div class="plans-rows">
+    {% for row in today_view.allday_rows %}
+      {% if row.row_type == 'allday_water' %}
+      <div class="plans-row plans-row-allday">
+        <span class="plans-tm allday">全天</span>
+        <span class="plan-ic ic-water" aria-hidden="true">{{ row.plan.emoji }}</span>
+        <div class="plans-row-body">
+          <div class="plans-nm">
+            {{ row.plan.name }}
+            <small class="num">
+              {{ row.water_ml|num(0) }} / {{ row.water_goal|num(0) }} ml
+              {%- if row.done %} · 已达标{% else %} · 还差 {{ row.water_rem|num(0) }}{% if row.water_pending > 0 %} · 待补 {{ row.water_pending }} 次{% endif %}{% endif %}
+            </small>
+          </div>
+          <div class="plans-wbar"><span style="width: {{ row.water_pct|round(1) }}%"></span></div>
+        </div>
+        <div class="plans-acts">
+          {#- 不再常驻「撤销」按钮：点「＋」后给底部撤销条（app.js 的 data-undo-toast-url），6 秒内可撤销 -#}
+          <button type="button" class="plans-btn plans-btn-water"
+                  hx-post="/plans/{{ row.plan.id }}/tap" hx-target="#plans-today" hx-swap="outerHTML"
+                  data-undo-toast-url="/plans/{{ row.plan.id }}/undo" data-undo-toast-msg="已记 {{ row.plan.amount_ml }} ml">＋ {{ row.plan.amount_ml }} ml</button>
+        </div>
+      </div>
+      {% elif row.row_type == 'allday_count' %}
+      <div class="plans-row plans-row-allday">
+        <span class="plans-tm allday">全天</span>
+        <span class="plan-ic ic-move" aria-hidden="true">{{ row.plan.emoji }}</span>
+        <div class="plans-row-body">
+          <div class="plans-nm">
+            {{ row.plan.name }}
+            <small>
+              {%- if row.total_slots > 1 %}{{ row.done_count }} / {{ row.total_slots }}{% if not row.plan.remind %} · 不提醒{% endif %}
+              {%- elif not row.plan.remind %}不提醒{% endif -%}
+            </small>
+          </div>
+        </div>
+        <div class="plans-acts">
+          {% if row.done %}
+            <span class="plans-done-tag num">✔ {{ row.done_time }}</span>
+          {% else %}
+            <button type="button" class="plans-btn"
+                    hx-post="/plans/{{ row.plan.id }}/tap" hx-target="#plans-today" hx-swap="outerHTML">完成</button>
+          {% endif %}
+          {% if row.show_undo_btn %}
+            <button type="button" class="plans-undo-link"
+                    hx-post="/plans/{{ row.plan.id }}/undo" hx-target="#plans-today" hx-swap="outerHTML">撤销</button>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    {% endfor %}
+
+    {% for row in today_view.display_rows %}
+      {% if row.row_type == 'now_sep' %}
+      <div class="plans-sep num">现在 {{ row.slot }}</div>
+      {% elif row.row_type == 'slot_count' %}
+      <div class="plans-row{{ ' past' if row.is_past }}{{ ' last' if loop.last }}">
+        <span class="plans-tm num">{{ row.slot }}</span>
+        <span class="plan-ic ic-move" aria-hidden="true">{{ row.plan.emoji }}</span>
+        <div class="plans-row-body">
+          <div class="plans-nm">
+            {{ row.plan.name }}
+            {% if row.total_slots > 1 %}<small>第 {{ row.slot_index }} / {{ row.total_slots }} 次</small>{% endif %}
+          </div>
+        </div>
+        <div class="plans-acts">
+          {% if row.done %}
+            <span class="plans-done-tag num">✔ {{ row.done_time }}</span>
+            {% if row.show_undo_btn %}
+            <button type="button" class="plans-undo-link"
+                    hx-post="/plans/{{ row.plan.id }}/undo" hx-target="#plans-today" hx-swap="outerHTML">撤销</button>
+            {% endif %}
+          {% elif row.show_check_btn %}
+            <button type="button" class="plans-btn"
+                    hx-post="/plans/{{ row.plan.id }}/tap" hx-target="#plans-today" hx-swap="outerHTML">完成</button>
+          {% else %}
+            <span class="plans-st{{ ' st-missed' if row.alert_status == 'missed' else ' st-wait' }}">{{ row.alert_label }}</span>
+          {% endif %}
+        </div>
+      </div>
+      {% elif row.row_type == 'slot_water_group' %}
+      {#- 同一个饮水计划连续几个「待检查」的未来时间点合成一行 -#}
+      <div class="plans-row plans-row-water plans-row-group fut{{ ' last' if loop.last }}">
+        <span class="plans-tm num" aria-hidden="true"></span>
+        <span class="plans-water-ic" aria-hidden="true">{{ row.plan.emoji }}</span>
+        <span class="plans-water-nm">饮水 · <span class="plans-group-times num">{% for s in row.slots %}<span class="plans-group-t">{{ s }}</span>{% endfor %}</span></span>
+        <div class="plans-acts plans-water-acts">
+          <span class="plans-st st-wait">{{ row.alert_label or '待检查' }}</span>
+        </div>
+      </div>
+      {% elif row.row_type == 'slot_water' %}
+      <div class="plans-row plans-row-water{{ ' fut' if row.is_future }}{{ ' last' if loop.last }}">
+        <span class="plans-tm num">{{ row.slot }}</span>
+        <span class="plans-water-ic" aria-hidden="true">{{ row.plan.emoji }}</span>
+        <span class="plans-water-nm">饮水</span>
+        <div class="plans-acts plans-water-acts">
+          {% if row.water_state == 'explicit' %}
+            <span class="plans-done-tag num">✔ 已喝 {{ row.water_drunk_time }}</span>
+            <button type="button" class="plans-undo-link"
+                    hx-post="/plans/{{ row.plan.id }}/water-slot"
+                    hx-vals='{"slot": "{{ row.slot }}", "op": "undo"}'
+                    hx-target="#plans-today" hx-swap="outerHTML">撤销</button>
+          {% elif row.water_state == 'auto' %}
+            <span class="plans-done-tag">✔ 已喝</span>
+          {% elif row.water_state == 'pending' %}
+            <button type="button" class="plans-btn plans-btn-water plans-btn-sm"
+                    hx-post="/plans/{{ row.plan.id }}/water-slot"
+                    hx-vals='{"slot": "{{ row.slot }}", "op": "drink"}'
+                    hx-target="#plans-today" hx-swap="outerHTML">补喝</button>
+          {% elif row.alert_label %}
+            <span class="plans-st{% if row.alert_status %} st-{{ row.alert_status }}{% endif %}">{{ row.alert_label }}</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if today_view.rest_items %}
+  <div class="plans-rest-line">
+    今天休息：{% for r in today_view.rest_items %}{{ r.plan.emoji }} {{ r.plan.name }}{% if r.next_label %}（下次{{ r.next_label }}）{% endif %}{{ '、' if not loop.last }}{% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
+</article>

@@ -1,0 +1,7 @@
+{% set _sel_q = '' if is_today else '?date=' ~ selected.isoformat() %}
+<a class="b-mini" href="/diary{{ _sel_q }}#diary-water" id="water-card">
+  <div class="b-mini-label"><span class="dot water"></span>饮水 <span class="b-go">去记录 ›</span></div>
+  <div class="b-mid num">{{ water.ml|num(0) }} <small>/ {{ water.goal|num(0) }} ml</small></div>
+  <div class="b-mini-foot num">{% if water.drink_ml > 0 %}白水 {{ water.plain_ml|num(0) }} · 饮品 {{ water.drink_ml|num(0) }} ml{% else %}白水 {{ water.plain_ml|num(0) }} ml{% endif %}</div>
+  <div class="b-bar"><span class="water-fill" style="width: {{ [water.percent, 100]|min|round(1) }}%"></span></div>
+</a>

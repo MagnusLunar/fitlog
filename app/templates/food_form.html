@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% set folder = ("diary", "foods") %}
+{% from "partials/macros.html" import back_link, drink_field, food_picker, food_tags, info_btn, per100_fields %}
+{% block body_class %} page-food-sub page-food-form{% endblock %}
+{% block title %}{{ food.name if food else '新建食物' }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    {{ back_link('食物库', '/foods') }}
+    <h1 class="title-with-tags">
+      {% if food %}{% set f = food %}{% include "partials/food_star.html" %} {{ food.name }} {{ food_tags(food, detail=true) }}{% else %}新建食物{% endif %}
+    </h1>
+  </div>
+  {% if food %}
+  <div class="head-facts">
+    <span class="fact"><b>{{ food.kcal|num(0) }}</b> kcal</span>
+    <span class="fact"><span class="dot m-protein"></span>蛋白 <b>{{ food.protein|num }}</b></span>
+    <span class="fact"><span class="dot m-fat"></span>脂肪 <b>{{ food.fat|num }}</b></span>
+    <span class="fact"><span class="dot m-carbs"></span>碳水 <b>{{ food.carbs|num }}</b></span>
+    <small class="muted">每 100g · 用过 {{ entry_count }} 次</small>
+  </div>
+  {% endif %}
+</div>
+{% include "partials/notice.html" %}
+
+{% if food and not food.active %}
+<p class="notice warn">这个食物已停用：搜索和快速录入里不会出现它。需要时在页面下方重新启用。</p>
+{% endif %}
+{% if label_hints or label_notes %}
+<div class="notice warn label-scan-hints">
+  {% for h in label_hints or [] %}<div>{{ h }}</div>{% endfor %}
+  {% if label_notes %}<div>识别提醒：{{ label_notes }}</div>{% endif %}
+</div>
+{% endif %}
+{% if ai_estimated and estimate_old %}
+<p class="notice">原来的数值：{{ estimate_old.kcal|num(0) }} kcal · 蛋白 {{ estimate_old.protein|num }} · 脂肪 {{ estimate_old.fat|num }} · 碳水 {{ estimate_old.carbs|num }}（每 100g）</p>
+{% endif %}
+{% if hint and not ai_estimated %}<p class="notice warn">{{ hint }}</p>{% endif %}
+
+<form method="post" action="{{ '/foods/' ~ food.id if food else '/foods' }}" data-replace-history>
+  {% if ai_estimated %}<input type="hidden" name="ai_estimated" value="1">{% endif %}
+  {% if label_scan %}
+  <input type="hidden" name="label_scan" value="1">
+  <input type="hidden" name="label_from" value="{{ label_from or '' }}">
+  <input type="hidden" name="label_date" value="{{ label_date or '' }}">
+  {% for h in label_hints or [] %}<input type="hidden" name="label_hint" value="{{ h }}">{% endfor %}
+  {% if label_notes %}<input type="hidden" name="label_notes" value="{{ label_notes }}">{% endif %}
+  {% endif %}
+
+  {% if dup_food and not food %}
+  <div class="notice warn label-dup-box" role="status">
+    <span>库里已有「<strong>{{ food_label(dup_food) }}</strong>」</span>
+    <button type="submit" class="secondary outline small-button label-dup-btn"
+            formaction="/foods/{{ dup_food.id }}/label-prefill" formnovalidate>用识别结果更新它</button>
+  </div>
+  {% endif %}
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🏷️</span>基本信息</h2>
+    <div class="grid">
+      <label>
+        <span class="fm-lbl-row">名称{% if not food %}{{ info_btn('food-name-tip', '名称说明') }}{% endif %}</span>
+        <input type="text" name="name" value="{{ v.name }}" maxlength="100" required {% if not food and not v.name %}autofocus{% endif %}>
+        {% if not food %}<small id="food-name-tip" class="info-tip-panel mob-collapsible">{{ '与库里已有食物重名时不会新建，可直接用识别结果更新它。' if label_scan else '名称已存在时会自动加序号，如「鸡胸肉 2」。' }}</small>{% endif %}
+      </label>
+      <div class="fm-pair-row">
+        <label>
+          <span class="fm-lbl-row">状态{{ info_btn('food-state-tip', '状态说明') }}</span>
+          <select name="state" data-sheet-select data-sheet-title="选择状态">
+            {% for key, label in state_labels.items() %}
+            <option value="{{ key }}" {% if v.state == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <small id="food-state-tip" class="info-tip-panel mob-collapsible">肉、米面、蔬菜等生熟重量差别大的食物请选生或熟；牛奶、零食等选不适用。</small>
+        </label>
+        <label>
+          分类
+          <select name="category" data-sheet-select data-sheet-title="选择分类">
+            <option value="">未分类</option>
+            {% for c in food_categories %}
+            <option value="{{ c }}" {% if v.category == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+          {% if ai_estimated and v.category and not (food and food.category) %}<small>AI 建议的分类，可以改。</small>{% endif %}
+        </label>
+      </div>
+    </div>
+    <label>
+      <span class="fm-lbl-row">别名（可选）{{ info_btn('food-alias-tip', '别名说明') }}</span>
+      <input type="text" name="aliases" value="{{ v.aliases }}" placeholder="用顿号或逗号分隔，如：白米饭、大米饭">
+      <small id="food-alias-tip" class="info-tip-panel mob-collapsible">快速录入时，名称和别名都会用来匹配。</small>
+    </label>
+    <label>
+      备注（可选）
+      <input type="text" name="note" value="{{ v.note }}" placeholder="如：品牌、数据来源">
+    </label>
+  </article>
+
+  <article class="form-sec nutri-sec">
+    <h2><span class="b-ic" aria-hidden="true">🔥</span><span>每 100g 营养值{% if not food %}{{ info_btn('food-nutri-tip', '营养值填写说明') }}{% endif %}</span></h2>
+    {% if not food %}
+    <div class="nutri-sec-head">
+      <small id="food-nutri-tip" class="muted info-tip-panel mob-collapsible">按当前名称与状态让 AI 估算，或拍照 / 上传营养成分表自动填入，核对后再保存。</small>
+      <div class="nutri-sec-btns">
+        <button type="button" class="secondary outline small-button nutri-ai-btn"
+                data-label-scan data-scan-from="food_new">📷 从标签识别</button>
+        {% if llm_ready %}
+        <button type="submit" class="secondary outline small-button nutri-ai-btn"
+                formaction="/foods/new/estimate" formnovalidate>✨ AI 估算</button>
+        {% else %}
+        <button type="button" class="secondary outline small-button nutri-ai-btn"
+                disabled title="先在设置里配置 AI 模型">✨ AI 估算</button>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {{ per100_fields(v) }}
+    {{ drink_field(v, ai_hint=ai_estimated) }}
+  </article>
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🥄</span><span>常用份量 <small class="muted">可选</small>{{ info_btn('food-portions-tip', '常用份量说明') }}</span></h2>
+    <div class="portions">
+      <small id="food-portions-tip" class="block info-tip-panel mob-collapsible">在饮食页逐条添加时显示成快捷按钮，点一下就填入克数。快速录入不受影响。</small>
+      {% set rows = (v.portions or []) %}
+      {% for i in range([rows|length + 2, 3]|max) %}
+      {% set row = rows[i] if i < rows|length else ('', '') %}
+      <div class="portion-row">
+        <input type="text" name="portion_label" value="{{ row[0] }}" maxlength="30" placeholder="如：1 个" aria-label="份量名称">
+        <span class="eq">=</span>
+        <input type="number" name="portion_grams" value="{{ row[1] }}" inputmode="decimal" step="0.1" min="0.1" max="5000"
+               placeholder="克数" aria-label="克数">
+        <span class="unit">g</span>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <div class="save-bar card">
+    {% if food %}
+    {% if food.source == 'ai' and not ai_estimated %}
+    <div class="save-opt">
+      <label class="inline-check">
+        <input type="checkbox" name="verified" value="1"> 已核对，改为「手动录入」
+      </label>
+      <small class="muted">数值由 AI 估算，对照包装或可靠资料核对后勾选。</small>
+    </div>
+    {% elif food.source == 'shikaka' and not ai_estimated %}
+    <div class="save-opt">
+      <small class="muted">有配料表的可以照着改（修改营养值后自动变为手动录入）；没有的可以用页面下方的「AI 重新估算」。</small>
+    </div>
+    {% endif %}
+    {% if entry_count %}
+    <div class="save-opt">
+      <div class="fm-check-row">
+        <label class="inline-check">
+          <input type="checkbox" name="recalc_history" value="1"> 同时更新使用过它的 {{ entry_count }} 条历史记录
+        </label>
+        {{ info_btn('food-recalc-tip', '更新历史记录说明') }}
+      </div>
+      <small id="food-recalc-tip" class="info-tip-panel mob-collapsible">不勾选时，历史记录保持当时的数值，只影响以后的记录。</small>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% if label_scan %}
+    <div class="save-opt label-log-opt">
+      <div class="label-log-row">
+        <span>同时记到</span>
+        <select name="label_meal" aria-label="同时记到哪一餐" data-sheet-select>
+          {% for mkey, mlabel in meals %}
+          <option value="{{ mkey }}" {% if label_meal == mkey %}selected{% endif %}>{{ mlabel }}</option>
+          {% endfor %}
+        </select>
+        <span class="grams-field">
+          <input type="number" name="label_grams" value="{{ label_grams or '' }}" inputmode="decimal"
+                 step="0.1" min="0.1" max="{{ max_grams|num(0) }}" placeholder="克数" aria-label="同时记录的克数">
+          <span class="unit">g</span>
+        </span>
+      </div>
+      <small class="muted">留空只保存食物；填了克数会在{{ label_date if (label_date and label_date != current_today().isoformat()) else '今天' }}这一餐同时记一条记录。</small>
+    </div>
+    {% endif %}
+    <div class="save-buttons">
+      <button type="submit">{{ ('保存 AI 识别的数值' if (ai_estimated and label_scan) else ('保存 AI 估算的数值' if ai_estimated else '保存')) if food else '添加到食物库' }}</button>
+      {% if food and ai_estimated %}<a href="/foods/{{ food.id }}" role="button" class="secondary outline">放弃，保留原数值</a>{% endif %}
+    </div>
+  </div>
+</form>
+
+{% if food %}
+{% if food.source == 'shikaka' and not ai_estimated %}
+<article class="form-sec">
+  <h2><span class="b-ic" aria-hidden="true">✨</span><span>AI 重新估算{{ info_btn('food-reest-tip', 'AI 重新估算说明') }}</span></h2>
+  <p id="food-reest-tip" class="muted info-tip-panel mob-collapsible">让 AI 按名称估算每 100g 营养值，结果先填进上面的表单给你核对，点保存才会更新，来源随之改为「AI 估算」。历史记录默认不变。</p>
+  <form method="post" action="/foods/{{ food.id }}/estimate" data-replace-history>
+    <button type="submit" class="secondary">AI 重新估算</button>
+  </form>
+</article>
+{% endif %}
+
+<article class="form-sec">
+  <h2><span class="b-ic" aria-hidden="true">🧩</span><span>合并重复的食物{{ info_btn('food-merge-tip', '合并食物说明') }}</span></h2>
+  <p id="food-merge-tip" class="muted info-tip-panel mob-collapsible">把「{{ food_label(food) }}」合并到另一个食物：它的记录改指向对方，名称和别名变成对方的别名，然后它被删除。历史记录的数值不变。</p>
+  <form method="post" action="/foods/{{ food.id }}/merge" class="inline-form" data-replace-history
+        data-confirm="合并后「{{ food_label(food) }}」会被删除，无法撤销。"
+        data-confirm-title="合并这两个食物？" data-confirm-ok="合并" data-confirm-danger="1">
+    {{ food_picker(placeholder="搜索要合并到的食物", exclude=food.id) }}
+    <button type="submit" class="secondary">合并</button>
+  </form>
+</article>
+
+<article class="form-sec danger-zone">
+  {% if food.active %}
+  <h2><span class="b-ic" aria-hidden="true">💤</span><span>停用{{ info_btn('food-active-tip', '停用说明') }}</span></h2>
+  <p id="food-active-tip" class="muted info-tip-panel mob-collapsible">停用后搜索和快速录入里不再出现它；已有的 {{ entry_count }} 条历史记录不变，随时可以重新启用。</p>
+  <form method="post" action="/foods/{{ food.id }}/active" data-replace-history>
+    <input type="hidden" name="active" value="0">
+    <button type="submit" class="secondary danger-outline">停用这个食物</button>
+  </form>
+  {% else %}
+  <h2><span class="b-ic" aria-hidden="true">🌱</span>重新启用</h2>
+  <form method="post" action="/foods/{{ food.id }}/active" data-replace-history>
+    <input type="hidden" name="active" value="1">
+    <button type="submit">重新启用</button>
+  </form>
+  {% endif %}
+  {% if not entry_count %}
+  <p id="food-del-tip" class="muted info-tip-panel mob-collapsible">这个食物还没有被用过，也可以直接删除。</p>
+  <form method="post" action="/foods/{{ food.id }}/delete" class="fm-del-form" data-confirm="将永久删除「{{ food_label(food) }}」，无法撤销。"
+        data-confirm-title="删除这个食物？" data-confirm-ok="删除" data-confirm-danger="1" data-replace-history>
+    <button type="submit" class="danger">删除这个食物</button>
+    {{ info_btn('food-del-tip', '删除说明') }}
+  </form>
+  {% endif %}
+</article>
+{% endif %}
+</div>
+{% endblock %}

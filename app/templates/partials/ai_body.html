@@ -1,0 +1,120 @@
+{% from "partials/macros.html" import info_btn %}
+<div id="ai-body" data-filter="{{ filter_key }}" data-selected-id="{{ selected.id if selected else '' }}"
+     data-kind="{{ target.kind }}" data-start="{{ target.anchor.isoformat() }}" data-view="{{ view_mode|default('list') }}">
+  {% include "partials/notice.html" %}
+
+  <article class="card b-card tone-move ai-generate">
+    <div class="tile-head">
+      <h2><span class="b-ic" aria-hidden="true">✨</span>生成总结{{ info_btn('ai-gen-tip-1 ai-gen-tip-2', '生成总结说明') }}</h2>
+      <span id="ai-gen-tip-1" class="muted info-tip-panel mob-collapsible" data-info-panel>点「生成」才会调用 AI；程序先把数据汇总好再发给它</span>
+    </div>
+    <form class="ai-gen-form" hx-post="/ai/generate" hx-target="#ai-body" hx-swap="outerHTML" data-ai-generate>
+      <input type="hidden" name="filter" value="{{ filter_key }}">
+      <input type="hidden" name="id" value="{{ selected.id if selected else '' }}">
+      <input type="hidden" name="view" value="{{ view_mode|default('list') }}">
+      <input type="hidden" name="job" value="">
+      {% include "partials/ai_target.html" %}
+      <div class="ai-gen-bar">
+        <label class="ai-note-field">
+          <span class="ai-note-label">本期备注<small class="muted">（可选）</small></span>
+          <input type="text" name="note" maxlength="300" placeholder="比如：11 月中旬肩膀受伤，推类动作减量">
+        </label>
+        <div class="ai-gen-ctrl">
+          <span class="ai-status muted" data-ai-status hidden aria-live="polite"></span>
+          <button type="submit" data-ai-submit {% if not llm_ready %}disabled{% endif %}>生成</button>
+          <button type="button" class="secondary outline ai-stop" data-ai-stop hidden><span class="ai-stop-icon" aria-hidden="true">■</span>停止</button>
+        </div>
+      </div>
+    </form>
+    {% if not llm_ready %}
+    <p class="muted chart-note ai-llm-warn">尚未配置 AI 模型，<a href="/settings#settings-llm">去配置</a>后才能生成。</p>
+    {% endif %}
+    <p id="ai-gen-tip-2" class="muted chart-note info-tip-panel mob-collapsible" data-info-panel>
+      周总结和月总结会带上本期量过的围度；选过去的日子会生成回顾版，不包含「接下来的建议」。
+    </p>
+  </article>
+
+  <div class="ai-layout">
+    <aside class="ai-list card" aria-label="历史总结">
+      <nav class="range-row" aria-label="筛选">
+        {% for key, label in filters.items() %}
+        <a href="/ai?filter={{ key }}" hx-get="/ai/body?filter={{ key }}&amp;kind={{ target.kind }}&amp;start={{ target.anchor.isoformat() }}" hx-target="#ai-body" hx-swap="outerHTML"
+           {% if key == filter_key %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% if items %}
+      <ul class="ai-items">
+        {% for item in items %}
+        {% set r = item.report %}
+        <li>
+          <a class="ai-item{{ ' selected' if selected and r.id == selected.id }}"
+             href="/ai/r/{{ r.id }}{{ '?filter=' ~ filter_key if filter_key != 'all' else '' }}"
+             hx-get="/ai/body?filter={{ filter_key }}&amp;id={{ r.id }}&amp;kind={{ target.kind }}&amp;start={{ target.anchor.isoformat() }}" hx-target="#ai-body" hx-swap="outerHTML"
+             {% if selected and r.id == selected.id %}aria-current="true"{% endif %}>
+            <span class="ai-item-head">
+              <span class="tag kind-{{ r.kind }}">{{ kind_labels.get(r.kind, r.kind) }}</span>
+              <strong>{{ item.period }}</strong>
+            </span>
+            <span class="ai-item-preview">{{ item.preview }}</span>
+            <span class="ai-item-meta">{{ r.created_at|mdt }} 生成</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted empty">{% if filter_key == 'all' %}还没有生成过总结。{% else %}这一类还没有总结。{% endif %}</p>
+      {% endif %}
+    </aside>
+
+    <article class="card ai-detail ai-box">
+      {% if selected %}
+      <div class="tile-head ai-detail-head">
+        <h2>{{ selected_period }} <span class="tag kind-{{ selected.kind }} ai-detail-kind-mob">{{ kind_labels.get(selected.kind, selected.kind) }}</span><small class="muted ai-detail-kind-desk">{{ kind_labels.get(selected.kind, selected.kind) }}</small></h2>
+        <span class="muted ai-detail-meta">{{ selected.created_at|mdt }} 生成</span>
+      </div>
+      {% if selected_note %}
+      <p class="ai-detail-note muted">本期备注：{{ selected_note }}</p>
+      {% endif %}
+      <nav class="ai-toc" data-ai-toc aria-label="小节目录" hidden></nav>
+      <div class="markdown">{{ selected_html }}</div>
+      <p class="muted chart-note">由 AI 根据程序汇总的数据生成，仅供参考；数字以各页面上的为准。{% if selected.model %}<span class="ai-model-note"> 模型：{{ selected.model }}</span>{% endif %}</p>
+      <div class="button-row ai-actions">
+        {% if can_regenerate %}
+        <form class="ai-regen-form" hx-post="/ai/generate" hx-target="#ai-body" hx-swap="outerHTML" data-ai-generate>
+          <input type="hidden" name="kind" value="{{ selected.kind }}">
+          <input type="hidden" name="start" value="{{ selected.period_start.isoformat() }}">
+          <input type="hidden" name="filter" value="{{ filter_key }}">
+          <input type="hidden" name="id" value="{{ selected.id }}">
+          <input type="hidden" name="view" value="{{ view_mode|default('list') }}">
+          <input type="hidden" name="note" value="{{ selected_note }}">
+          <input type="hidden" name="job" value="">
+          <button type="submit" class="secondary outline small" data-ai-submit {% if not llm_ready %}disabled{% endif %}>重新生成</button>
+          <button type="button" class="secondary outline small ai-stop" data-ai-stop hidden><span class="ai-stop-icon" aria-hidden="true">■</span>停止</button>
+          <span class="ai-status muted" data-ai-status hidden aria-live="polite"></span>
+        </form>
+        {% endif %}
+        <button type="button" class="secondary outline small danger-outline"
+                hx-post="/ai/{{ selected.id }}/delete" hx-vals='{{ {"filter": filter_key, "kind": target.kind, "start": target.anchor.isoformat(), "view": view_mode|default("list")}|tojson }}'
+                hx-target="#ai-body" hx-swap="outerHTML"
+                hx-confirm="删除后无法恢复。"
+                data-confirm-title="删除这条总结？" data-confirm-ok="删除" data-confirm-danger="1">删除</button>
+        {% if selected.kind == 'training' %}
+        <a href="/exercise/evaluation?report={{ selected.id }}#ai-eval">到训练评估页查看修改建议、重新生成 →</a>
+        {% endif %}
+        {% if selected.kind in ('weekly', 'monthly') %}
+        <a href="/reports?kind={{ selected.kind }}&amp;date={{ selected.period_start.isoformat() }}">查看这一期的数据 →</a>
+        {% endif %}
+      </div>
+      <details class="calc">
+        <summary>查看当时发给 AI 的数据</summary>
+        <pre class="ai-input">{{ selected_input }}</pre>
+      </details>
+      {% else %}
+      <p class="muted empty">
+        {% if asked %}这个周期还没有总结，点上面的按钮生成。
+        {% else %}还没有总结。点上面的按钮生成第一条。{% endif %}
+      </p>
+      {% endif %}
+    </article>
+  </div>
+</div>

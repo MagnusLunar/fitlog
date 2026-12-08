@@ -1,0 +1,32 @@
+{#- 「按历史校准」的结果：组间休息的建议值，点「采用」保存并重算 -#}
+{% if cal %}
+<div class="calibration">
+  <p>
+    基于 <strong>{{ cal.sessions }}</strong> 次填了实际总时长的训练：按现在的休息时间平均估算
+    <strong>{{ cal.estimated_avg|num(1) }}</strong> 分钟，实际平均 <strong>{{ cal.actual_avg|num(1) }}</strong> 分钟
+    （力量部分平均每组 {{ cal.per_set|num(1) }} 分钟，含休息）。
+  </p>
+  <div class="table-wrap">
+  <table class="calibration-table">
+    <thead><tr><th>组间休息</th><th class="num">现在</th><th class="num">建议</th></tr></thead>
+    <tbody>
+      {% for key, label in cal.labels %}
+      <tr><td>{{ label }}</td><td class="num">{{ cal.current[key]|num(0) }} 秒</td>
+        <td class="num"><strong>{{ cal.proposed[key]|num(0) }} 秒</strong></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">
+    三档按同一个系数（× {{ cal.factor|num(2) }}）调整，取整到 5 秒。按建议值，估算用时和实际平均相差
+    {{ cal.error_before|num(1) }} → {{ cal.error_after|num(1) }} 分钟。
+    采用后会重新计算按组记录的训练：没填总时长的按新的休息时间估算；填了总时长的用时不变；转换来的历史训练保持当时的热量。
+  </p>
+  <button type="button" class="small" hx-post="/settings/exercise/calibrate" hx-target="#settings-exercise" hx-swap="outerHTML"
+          hx-vals='{{ {"cal_rest_major": cal.proposed.rest_major, "cal_rest_compound": cal.proposed.rest_compound, "cal_rest_other": cal.proposed.rest_other}|tojson }}'>
+    采用建议值并重算
+  </button>
+</div>
+{% else %}
+<p class="muted calibration">填了实际总时长的训练少于 3 次，还无法校准。记录训练时填上总时长，或在运动页给以前的训练「改时长」。</p>
+{% endif %}

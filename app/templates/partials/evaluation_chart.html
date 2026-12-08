@@ -1,0 +1,15 @@
+<div id="e1rm-chart" class="e1rm-chart">
+  {% if e1rm_chart %}
+  <div class="chart-title">
+    <div class="chart-title-txt"><strong>{{ chart_selected.name }}</strong> <span class="muted">{{ '估算 1RM' if chart_selected.unit == 'kg' else '单组最多次数' }}，每次训练的最好成绩</span></div>
+    <button type="button" class="link-button ev-back-list" data-eval-back-list>↑ 回到列表</button>
+  </div>
+  <div class="chart-box short">
+    <canvas data-chart="e1rm-data-{{ chart_selected.key|replace(':', '-') }}" role="img" aria-label="{{ chart_selected.name }} 的估算 1RM 趋势"></canvas>
+  </div>
+  <script type="application/json" id="e1rm-data-{{ chart_selected.key|replace(':', '-') }}">{{ e1rm_chart|tojson }}</script>
+  <p class="muted small-note">窗口内 {{ chart_selected.sessions }} 次 · 最好 {{ chart_selected.best|num(1) }} {{ chart_selected.unit }} · 最近 {{ chart_selected.latest|num(1) }} {{ chart_selected.unit }}</p>
+  {% else %}
+  <p class="muted empty">至少做过 2 次的动作才有趋势图。</p>
+  {% endif %}
+</div>

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% set folder = ("settings", "profile") %}
+{% from "partials/macros.html" import mob_top %}
+{% block body_class %} page-settings{% endblock %}
+{% block title %}设置 · {{ app_name }}{% endblock %}
+{% block mobile_top %}{{ mob_top('设置') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="kicker">资料 · 目标 · 通用</div><h1>设置</h1></div>
+</div>
+<div class="settings-page">
+
+{% include "partials/settings_profile.html" %}
+{% include "partials/settings_goals.html" %}
+{% include "partials/settings_llm.html" %}
+{% include "partials/settings_exercise.html" %}
+{% include "partials/settings_data.html" %}
+{% if not app_mode %}{% include "partials/settings_password.html" %}{% endif %}
+</div>
+{% endblock %}

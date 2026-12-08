@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}没有找到 · {{ app_name }}{% endblock %}
+{% block content %}
+<article class="card not-found-card">
+  <div class="not-found-icon" aria-hidden="true">🔍</div>
+  <h1>没有找到</h1>
+  <p class="muted not-found-detail">{{ detail }}</p>
+  <div class="button-row not-found-actions">
+    <button type="button" class="secondary outline" data-history-back>返回上一页</button>
+    <a role="button" href="/">回到首页</a>
+  </div>
+</article>
+{% endblock %}

@@ -1,0 +1,31 @@
+# 数据与密钥（绝不提交）
+data/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+# 备份文件
+fitlog-backup-*.zip
+
+# Android 构建产物与本机配置
+android/local.properties
+android/keystore.properties
+*.jks
+*.keystore
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/.idea/
+android/*.iml
+android/app/*.iml

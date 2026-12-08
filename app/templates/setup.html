@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set show_nav = false %}
+{% block title %}首次设置 · {{ app_name }}{% endblock %}
+{% block content %}
+<article class="auth-card">
+  <h1>欢迎使用{{ app_name }}</h1>
+  <p>这是第一次启动，请先设置登录密码。之后在电脑和手机上都用这个密码登录。</p>
+  {% if error %}<p class="notice err" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/setup">
+    <label>
+      登录密码
+      <input type="password" name="password" minlength="{{ min_length }}" required autofocus autocomplete="new-password">
+      <small>至少 {{ min_length }} 位</small>
+    </label>
+    <label>
+      再输入一次
+      <input type="password" name="password2" minlength="{{ min_length }}" required autocomplete="new-password">
+    </label>
+    <button type="submit">设置密码并进入</button>
+  </form>
+</article>
+{% endblock %}

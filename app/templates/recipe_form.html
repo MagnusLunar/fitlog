@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% set folder = ("diary", "foods") %}
+{% from "partials/macros.html" import back_link, food_picker, info_btn %}
+{% block body_class %} page-food-sub page-recipe-form{% endblock %}
+{% block title %}{{ recipe.food.name if recipe else '新建自制菜谱' }} · {{ app_name }}{% endblock %}
+
+{% macro recipe_row(row) %}
+<div class="recipe-row">
+  {{ food_picker(name="item_food_id", value=row.food_id, label=row.label, placeholder="搜索原料",
+                 exclude=(recipe.food_id if recipe else none),
+                 aux_name="item_snapshot_id", aux_value=row.snapshot_id) }}
+  <span class="grams-field">
+    <input type="number" name="item_grams" value="{{ row.grams }}" inputmode="decimal" step="0.1" min="0.1"
+           placeholder="生重" aria-label="生重（克）" data-after-pick>
+    <span class="unit">g</span>
+  </span>
+  <button type="button" class="icon-button set-del" data-remove-row aria-label="删除这一行" title="删除这一行">✕</button>
+  {% if row.orphan %}<small class="muted row-note">这个原料已从食物库删除，沿用上次保存时的数值。</small>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    {{ back_link('食物库', '/foods') }}
+    <h1 class="title-with-tags">{% if recipe %}{{ recipe.food.name }} <span class="tag recipe">自制菜谱</span>{% else %}新建自制菜谱{% endif %}</h1>
+  </div>
+  {{ info_btn('recipe-intro-tip', '菜谱计算说明') }}
+</div>
+{% include "partials/notice.html" %}
+<p id="recipe-intro-tip" class="page-intro info-tip-panel mob-collapsible">做菜前称每种原料的<strong>生重</strong>，出锅后称整道菜的<strong>总重</strong>。程序算出这道菜熟重每 100g 的营养值并存进食物库，之后吃多少克就按熟重记录。</p>
+
+<form method="post" action="{{ '/recipes/' ~ recipe.id if recipe else '/recipes' }}" data-replace-history
+      hx-post="/recipes/preview" hx-target="#recipe-preview" hx-swap="innerHTML"
+      hx-trigger="load, change delay:300ms, picked delay:100ms, rows-changed">
+  {% if recipe %}<input type="hidden" name="recipe_id" value="{{ recipe.id }}">{% endif %}
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🏷️</span>基本信息</h2>
+    <div class="grid">
+      <label>
+        菜名
+        <input type="text" name="name" value="{{ v.name }}" maxlength="100" required placeholder="如：土豆炖鸡胸">
+      </label>
+      <label>
+        别名（可选）
+        <input type="text" name="aliases" value="{{ v.aliases }}" placeholder="用顿号或逗号分隔">
+      </label>
+    </div>
+    <label>
+      备注（可选）
+      <input type="text" name="note" value="{{ v.note }}">
+    </label>
+  </article>
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🥕</span><span>原料与生重{{ info_btn('recipe-items-tip', '原料填写说明') }}</span></h2>
+    <div>
+      <div id="recipe-rows" class="recipe-rows">
+        {% for row in rows %}{{ recipe_row(row) }}{% endfor %}
+      </div>
+      <button type="button" class="secondary outline small-button" data-add-row="recipe-row-template" data-row-list="recipe-rows">+ 添加原料</button>
+      <small id="recipe-items-tip" class="block hint-after info-tip-panel mob-collapsible">油、酱料等也要算进去。原料需要先在食物库里（搜不到时可以点结果里的「新建这个食物」）。</small>
+    </div>
+  </article>
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">⚖️</span>出锅与结果</h2>
+    <div>
+      <label class="cooked-weight">
+        烹饪后总重（g）
+        <input type="number" name="cooked_weight_g" value="{{ v.cooked_weight_g }}" inputmode="decimal" step="0.1" min="1" required
+               placeholder="出锅后整道菜的重量（不含锅）">
+      </label>
+      <div id="recipe-preview" class="recipe-preview" aria-live="polite"></div>
+    </div>
+  </article>
+
+  <div class="save-bar card">
+    {% if recipe and entry_count %}
+    <div class="save-opt">
+      <label class="inline-check">
+        <input type="checkbox" name="recalc_history" value="1"> 同时更新使用过它的 {{ entry_count }} 条历史记录
+      </label>
+    </div>
+    {% endif %}
+    <div class="save-buttons">
+      <button type="submit">{{ '保存并重新计算' if recipe else '保存到食物库' }}</button>
+    </div>
+  </div>
+</form>
+
+<template id="recipe-row-template">
+  {{ recipe_row({"food_id": "", "snapshot_id": "", "label": "", "grams": ""}) }}
+</template>
+
+{% if recipe %}
+<article class="form-sec danger-zone">
+  {% if recipe.food.active %}
+  <h2><span class="b-ic" aria-hidden="true">💤</span><span>停用{{ info_btn('recipe-active-tip', '停用说明') }}</span></h2>
+  <p id="recipe-active-tip" class="muted info-tip-panel mob-collapsible">停用后搜索和快速录入里不再出现它；已有的 {{ entry_count }} 条历史记录不变，随时可以重新启用。</p>
+  <form method="post" action="/foods/{{ recipe.food_id }}/active" data-replace-history>
+    <input type="hidden" name="active" value="0">
+    <button type="submit" class="secondary danger-outline">停用这个菜谱</button>
+  </form>
+  {% else %}
+  <h2><span class="b-ic" aria-hidden="true">🌱</span>重新启用</h2>
+  <p class="notice warn">这个菜谱已停用：搜索和快速录入里不会出现它。</p>
+  <form method="post" action="/foods/{{ recipe.food_id }}/active" data-replace-history>
+    <input type="hidden" name="active" value="1">
+    <button type="submit">重新启用</button>
+  </form>
+  {% endif %}
+  {% if not entry_count %}
+  <p id="recipe-del-tip" class="muted info-tip-panel mob-collapsible">这个菜谱还没有被用过，也可以直接删除。</p>
+  <form method="post" action="/foods/{{ recipe.food_id }}/delete" class="fm-del-form" data-confirm="删除后无法撤销。"
+        data-confirm-title="删除这个菜谱？" data-confirm-ok="删除" data-confirm-danger="1" data-replace-history>
+    <button type="submit" class="danger">删除这个菜谱</button>
+    {{ info_btn('recipe-del-tip', '删除说明') }}
+  </form>
+  {% endif %}
+</article>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block body_class %} page-plans{% endblock %}
+{% block title %}计划 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="plans-head">
+  <div>
+    <h1>计划</h1>
+    <div id="plans-head-sub" class="plans-sub">
+      {% include "partials/plans_head_sub.html" %}
+    </div>
+  </div>
+  <div class="plans-head-actions">
+    <div class="notif-box" data-notif-status></div>
+  </div>
+</div>
+
+<div class="plans-grid">
+  {% include "partials/plans_today.html" %}
+  <div class="plans-right">
+    {% include "partials/plans_list.html" %}
+    {% if cal %}
+      {% include "partials/plans_calendar.html" %}
+    {% endif %}
+  </div>
+</div>
+<div id="plans-day-pop" class="plan-day-pop" role="dialog" aria-label="补填计划记录" hidden></div>
+{% endblock %}

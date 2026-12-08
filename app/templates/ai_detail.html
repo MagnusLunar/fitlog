@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import back_link, mob_top %}
+{% block body_class %} page-ai page-ai-detail{% endblock %}
+{% block title %}{{ selected_period }} {{ kind_labels.get(selected.kind, 'AI 总结') if selected else 'AI 总结' }} · {{ app_name }}{% endblock %}
+{% block content %}
+{{ mob_top('AI 总结', back_url='/ai' ~ ('?filter=' ~ filter_key if filter_key != 'all' else ''), back_label='AI 总结') }}
+<div class="ai-detail-topbar">
+  {{ back_link('AI 总结', '/ai' ~ ('?filter=' ~ filter_key if filter_key != 'all' else '')) }}
+</div>
+<div class="page-head ai-page-head ai-desk-head">
+  <div><div class="kicker">AI 助手 · 只在点「生成」时调用</div><h1>AI 总结</h1></div>
+</div>
+{% include "partials/ai_body.html" %}
+{% endblock %}

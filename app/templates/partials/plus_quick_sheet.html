@@ -1,0 +1,86 @@
+<div class="pqty-inner"
+     data-pqty-root
+     data-food-id="{{ food.id }}"
+     data-date="{{ target_date.isoformat() }}"
+     data-date-label="{{ '' if is_today else (target_date.month ~ '/' ~ target_date.day) }}"
+     data-kcal-100="{{ food.kcal }}"
+     data-protein-100="{{ food.protein }}"
+     data-fat-100="{{ food.fat }}"
+     data-carbs-100="{{ food.carbs }}"
+     data-meal="{{ default_meal_key }}"
+     data-meal-label="{{ default_meal_label }}">
+  <div class="pqty-grab" data-pqty-drag aria-hidden="true"></div>
+  <div class="pqty-head" data-pqty-drag>
+    <span class="pqty-ti" aria-hidden="true">{{ emoji }}</span>
+    <div class="pqty-title">
+      <div class="pqty-nm">{{ food_name }}</div>
+      <div class="pqty-sub">每 100 g · {{ food.kcal|num(0) }} kcal</div>
+    </div>
+    <button type="button" class="pqty-x" data-pqty-close aria-label="关闭">
+      <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+    </button>
+  </div>
+
+  <div class="pqty-body">
+    <div class="pqty-in">
+      <button type="button" class="pqty-stp" data-pqty-step="-10" aria-label="减少 10 克">
+        <svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg>
+      </button>
+      <label class="pqty-big">
+        <span class="visually-hidden">克数</span>
+        <input type="text"
+               inputmode="decimal"
+               class="pqty-input num"
+               value="{{ default_grams|num }}"
+               autocomplete="off"
+               enterkeyhint="done"
+               data-pqty-grams>
+        <span class="pqty-unit">g</span>
+      </label>
+      <button type="button" class="pqty-stp" data-pqty-step="10" aria-label="增加 10 克">
+        <svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+      </button>
+    </div>
+
+    <div class="pqty-chips" aria-label="常用份量">
+      {% if last_grams is not none %}
+      <button type="button"
+              class="pqty-chip{{ ' is-on' if (default_grams - last_grams)|abs < 0.05 }}"
+              data-pqty-chip="{{ last_grams|num }}">上次 {{ last_grams|num }} g</button>
+      {% endif %}
+      {#- 份量克数和「上次」相同的芯片不重复出现（任务 057） -#}
+      {% for p in portions if last_grams is none or (p.grams - last_grams)|abs >= 0.05 %}
+      <button type="button"
+              class="pqty-chip{{ ' is-on' if (default_grams - p.grams)|abs < 0.05 }}"
+              data-pqty-chip="{{ p.grams|num }}">{{ p.label }}<small>{{ p.grams|num }} g</small></button>
+      {% endfor %}
+      {% if last_grams is none or (last_grams - 100)|abs >= 0.05 %}
+      <button type="button"
+              class="pqty-chip{{ ' is-on' if (default_grams - 100)|abs < 0.05 }}"
+              data-pqty-chip="100">100 g</button>
+      {% endif %}
+    </div>
+
+    <div class="pqty-macro" aria-live="polite">
+      <div><b class="k num" data-pqty-kcal>{{ preview.kcal|num(0) }}</b><span>kcal</span></div>
+      <div><b class="num" data-pqty-protein>{{ preview.protein|num }}</b><span>蛋白</span></div>
+      <div><b class="num" data-pqty-fat>{{ preview.fat|num }}</b><span>脂肪</span></div>
+      <div><b class="num" data-pqty-carbs>{{ preview.carbs|num }}</b><span>碳水</span></div>
+    </div>
+
+    <div class="pqty-mealseg" role="radiogroup" aria-label="选择餐次">
+      {% for mkey, mshort, mfull in meal_choices %}
+      <button type="button"
+              class="pqty-meal{{ ' is-on' if mkey == default_meal_key }}"
+              role="radio"
+              aria-checked="{{ 'true' if mkey == default_meal_key else 'false' }}"
+              data-pqty-meal="{{ mkey }}"
+              data-pqty-meal-label="{{ mfull }}">{{ mshort }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="pqty-foot">
+    <button type="button" class="pqty-ok" data-pqty-submit>添加到{% if not is_today %} {{ target_date|md }} {% endif %}{{ default_meal_label }}</button>
+  </div>
+</div>

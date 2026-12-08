@@ -1,0 +1,43 @@
+<div id="ai-target" class="ai-picker" data-kind="{{ target.kind }}" data-start="{{ target.anchor.isoformat() }}">
+  <input type="hidden" name="start" value="{{ target.anchor.isoformat() }}">
+  <div class="seg-switch ai-kind-switch" role="radiogroup" aria-label="选择周期类型">
+    {% for k, lbl in picker_kinds %}
+    <label class="seg-opt">
+      <input type="radio" name="kind" value="{{ k }}"{% if target.kind == k %} checked{% endif %}
+             hx-get="/ai/target" hx-trigger="change" hx-target="#ai-target" hx-swap="outerHTML"
+             hx-vals='{{ {"date": target.anchor.isoformat(), "filter": filter_key}|tojson }}'>
+      <span>{{ lbl }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <div class="ai-date-nav">
+    <button type="button" class="secondary outline small ai-step" aria-label="上一期"
+            hx-get="/ai/target?kind={{ target.kind }}&amp;date={{ target.prev_date.isoformat() }}&amp;filter={{ filter_key }}"
+            hx-target="#ai-target" hx-swap="outerHTML">‹</button>
+    <input type="date" class="day-input ai-date-input"
+           name="date" value="{{ target.anchor.isoformat() }}" max="{{ today.isoformat() }}"
+           aria-label="选择日期" data-short-date
+           hx-get="/ai/target" hx-trigger="change" hx-target="#ai-target" hx-swap="outerHTML"
+           hx-vals='{{ {"kind": target.kind, "filter": filter_key}|tojson }}'>
+    {% if target.next_date %}
+    <button type="button" class="secondary outline small ai-step" aria-label="下一期"
+            hx-get="/ai/target?kind={{ target.kind }}&amp;date={{ target.next_date.isoformat() }}&amp;filter={{ filter_key }}"
+            hx-target="#ai-target" hx-swap="outerHTML">›</button>
+    {% else %}
+    <button type="button" class="secondary outline small ai-step" aria-label="下一期" disabled>›</button>
+    {% endif %}
+  </div>
+  <div class="ai-target-meta">
+    <strong class="ai-target-range">{{ target.range_text }}</strong>
+    {% if target.in_progress %}<span class="ai-in-progress">· 进行中，数据只到今天</span>{% endif %}
+    {% if target.existing %}
+    <span>· 已有 {{ target.existing }} 条 ·</span>
+    <a class="ai-view-link"
+       href="/ai/r/{{ target.latest_id }}{{ '?filter=' ~ filter_key if filter_key != 'all' else '' }}"
+       hx-get="/ai/body?filter={{ filter_key }}&amp;id={{ target.latest_id }}&amp;kind={{ target.kind }}&amp;start={{ target.anchor.isoformat() }}"
+       hx-target="#ai-body" hx-swap="outerHTML">查看</a>
+    {% else %}
+    <span>· 还没有总结</span>
+    {% endif %}
+  </div>
+</div>

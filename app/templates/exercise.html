@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% set folder = ("exercise", "overview") %}
+{% block body_class %} page-exercise{% endblock %}
+{% block title %}运动 · {{ app_name }}{% endblock %}
+{% block head %}
+<script src="/static/vendor/chart.umd.min.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/charts.js?v={{ asset_v }}" defer></script>
+{% endblock %}
+{% block content %}
+<header class="mx-top">
+  <div class="mx-top-title">
+    <h1>运动</h1>
+    <span class="mx-top-sub">{{ today.month }}/{{ today.day }} {{ today|weekday }}</span>
+  </div>
+  <div class="mx-top-acts">
+    <a class="mx-ib" href="/exercise/days" aria-label="训练日">
+      <svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M11 3h2a2 2 0 0 1 0 4h-2a2 2 0 0 1 0-4zM9 12h.01M13 12h2M9 16h.01M13 16h2"></path></svg>
+    </a>
+    <a class="mx-ib" href="/exercise/evaluation" aria-label="训练评估">
+      <svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 15l4-5 4 3 6-7"></path></svg>
+    </a>
+    <a class="mx-ib" href="/movements" aria-label="动作库">
+      <svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h13M9 8h6"></path></svg>
+    </a>
+  </div>
+</header>
+<div class="page-head">
+  <div><div class="kicker">{{ today.month }} 月 {{ today.day }} 日 · {{ today|weekday }}</div><h1>运动</h1></div>
+  <div class="page-actions">
+    <button type="button" class="secondary" data-open-quick-modal>⚡ 快速添加</button>
+    <a role="button" href="/exercise/workout/new">＋ 记录训练</a>
+  </div>
+</div>
+<p class="notice info wk-draft-resume mx-desk-only" data-wk-draft-row hidden>有一次没保存的训练 · <a href="/exercise/workout/new" data-wk-draft-link>继续</a></p>
+{% include "partials/exercise_body.html" %}
+{% endblock %}

@@ -1,0 +1,100 @@
+{% from "partials/macros.html" import food_tags %}
+{% if empty %}
+<article class="card">
+  <p class="muted">目前没有未分类的启用食物。</p>
+  <a role="button" class="secondary outline" href="/foods">返回食物库</a>
+</article>
+{% elif error %}
+<article class="card">
+  <p class="notice err" role="alert">{{ error }}</p>
+  <div class="button-row">
+    {% if unconfigured %}
+    <a role="button" href="/settings#settings-llm">去设置 AI 模型</a>
+    {% else %}
+    <button type="button" class="secondary"
+            hx-post="/foods/categorize/suggest" hx-target="#categorize-result" hx-swap="innerHTML"
+            hx-disabled-elt="this" hx-indicator="#cat-retry-busy">重试</button>
+    <span id="cat-retry-busy" class="htmx-indicator">AI 正在分类 {{ uncategorized_count }} 个食物，约需半分钟…</span>
+    {% endif %}
+    <a role="button" class="secondary outline" href="/foods">返回食物库</a>
+  </div>
+</article>
+{% else %}
+<form method="post" action="/foods/categorize/apply" id="categorize-form" data-replace-history>
+  <div class="card food-table-card">
+    <div class="table-toolbar cat-toolbar">
+      <div class="cat-meta">
+        <span>共 <b>{{ total }}</b> 个未分类食物，AI 为 <b>{{ matched_count }}</b> 个给出了建议</span>
+        {% if fallback_count %}<span class="muted"> · {{ fallback_count }} 个原建议不在列表，已暂归为「其他」</span>{% endif %}
+        {% if unmatched_count %}<span class="muted"> · {{ unmatched_count }} 个未匹配，请手动选择</span>{% endif %}
+      </div>
+      <div class="cat-select-actions">
+        <button type="button" class="secondary outline small" data-cat-select="all">全选</button>
+        <button type="button" class="secondary outline small" data-cat-select="none">全不选</button>
+      </div>
+    </div>
+    {% if summary %}
+    <div class="cat-summary">
+      {% for cat, count in summary %}<span class="cat-chip">{{ cat }} {{ count }}</span>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="food-table cat-preview-table">
+        <thead>
+          <tr>
+            <th scope="col" class="check"><input type="checkbox" data-check-all="ids" aria-label="全选" {% if checked_count == total and total > 0 %}checked{% endif %}></th>
+            <th scope="col">食物名</th>
+            <th scope="col">建议分类</th>
+            <th scope="col" class="num">使用次数</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in groups %}
+          <tr class="cat-group-row">
+            <th scope="colgroup" colspan="4">{{ group.label }} <span class="muted">（{{ group.rows|length }}）</span></th>
+          </tr>
+          {% for row in group.rows %}
+          {% set f = row.food %}
+          <tr>
+            <td class="check">
+              <input type="checkbox" name="ids" value="{{ f.id }}" {% if row.suggested %}checked{% endif %}
+                     aria-label="勾选 {{ f.name }}">
+            </td>
+            <td class="name">
+              <a href="/foods/{{ f.id }}" target="_blank" rel="noopener">{{ f.name }}</a> {{ food_tags(f) }}
+              {% if f.aliases %}<small class="name-sub">别名：{{ f.alias_text }}</small>{% endif %}
+            </td>
+            <td class="cat-cell">
+              <div class="cat-cell-inner">
+                <select name="cat_{{ f.id }}" aria-label="{{ f.name }} 的建议分类" data-sheet-select>
+                  <option value="">— 请选择 —</option>
+                  {% for c in food_categories %}
+                  <option value="{{ c }}" {% if row.suggested == c %}selected{% endif %}>{{ c }}</option>
+                  {% endfor %}
+                </select>
+                {% if row.fallback %}
+                <span class="tag ai" title="{% if row.fallback_raw %}模型原建议「{{ row.fallback_raw }}」不在分类列表，已暂归为「其他」{% else %}模型原建议不在分类列表，已暂归为「其他」{% endif %}">{% if row.fallback_raw %}原建议「{{ row.fallback_raw }}」已归为其他{% else %}不在列表，已归为其他{% endif %}</span>
+                {% elif row.unmatched %}
+                <span class="tag off">未匹配，请手动选</span>
+                {% endif %}
+              </div>
+            </td>
+            <td class="num muted">用过 {{ f.use_count }} 次</td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="save-bar card">
+    <div class="save-opt">
+      <small class="muted">只写入勾选且已选分类的食物；提交前已手动分好的不会覆盖，所有营养值保持不变。</small>
+    </div>
+    <div class="save-buttons">
+      <a role="button" class="secondary outline" href="/foods">取消</a>
+      <button type="submit" data-cat-submit{% if not checked_count %} disabled{% endif %}>确认写入 <span data-cat-count>{{ checked_count }}</span> 个</button>
+    </div>
+  </div>
+</form>
+{% endif %}

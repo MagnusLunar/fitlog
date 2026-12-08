@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set folder = ("exercise", "movements") %}
+{% from "partials/macros.html" import back_link %}
+{% block body_class %} page-ex-sub page-movements{% endblock %}
+{% block title %}动作库 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    <span class="kicker mx-desk-only">运动</span>
+    <span class="mx-mob-only">{{ back_link('运动', '/exercise') }}</span>
+    <h1>动作库 <small class="muted">启用中 {{ total }} 个{% if inactive_total %} · 已停用 {{ inactive_total }} 个{% endif %}</small></h1>
+  </div>
+  <div class="page-actions">
+    <form method="post" action="/movements/ai" class="ai-new">
+      <input type="text" name="name" maxlength="60" placeholder="输入动作名，如：史密斯单腿臀推" aria-label="动作名称" required>
+      <button type="submit">AI 新建</button>
+    </form>
+    <a role="button" class="secondary outline" href="/movements/new">手动新建</a>
+  </div>
+</div>
+{% include "partials/notice.html" %}
+
+<form class="food-filters card" hx-get="/movements/table" hx-target="#movement-table" hx-swap="outerHTML"
+      hx-trigger="input changed delay:300ms from:input[name=q], change">
+  <input type="search" name="q" value="{{ mq.q }}" placeholder="搜索中文名、英文名或别名" aria-label="搜索动作" autocomplete="off">
+  <select name="body_part" aria-label="部位" data-sheet-select>
+    <option value="">全部部位</option>
+    {% for p in body_parts %}<option value="{{ p }}" {% if mq.body_part == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select>
+  <select name="equipment" aria-label="器械" data-sheet-select>
+    <option value="">全部器械</option>
+    {% for e in equipment_list %}<option value="{{ e }}" {% if mq.equipment == e %}selected{% endif %}>{{ e }}</option>{% endfor %}
+  </select>
+  <select name="log_type" aria-label="记录方式" data-sheet-select>
+    <option value="">全部记录方式</option>
+    {% for key, label in log_types.items() %}<option value="{{ key }}" {% if mq.log_type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="source" aria-label="来源" data-sheet-select>
+    <option value="">全部来源</option>
+    {% for key, label in movement_sources.items() %}<option value="{{ key }}" {% if mq.source == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label class="inline-check"><input type="checkbox" name="favorite" value="1" {% if mq.favorite %}checked{% endif %}> 只看收藏</label>
+  <label class="inline-check"><input type="checkbox" name="inactive" value="1" {% if mq.inactive %}checked{% endif %}> 已停用的</label>
+  {% include "partials/movement_filter_sort.html" %}
+</form>
+
+{% include "partials/movement_table.html" %}
+<p class="page-foot">收藏的动作排在最前。停用的动作在选择时不再出现，历史记录不变。热量按「强度分档」的 MET 估算；有氧按动作自己的 MET，填了速度时按速度计算。</p>
+</div>
+{% endblock %}

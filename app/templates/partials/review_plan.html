@@ -1,0 +1,53 @@
+{#- 周期回顾：减重计划进度。计划按现在的设置算，实际速度按本期最后一天往前 28 天的称重算。 -#}
+{%- set plan = progress.plan -%}
+{%- set proj = progress.projection -%}
+<article class="card plan-progress">
+  <h2><span class="b-ic" aria-hidden="true">🎯</span>减重计划进度 <small class="muted">截至 {{ progress.as_of|md }}</small></h2>
+  {% if plan.error %}
+  <p class="notice warn">{{ plan.error }} <a href="/settings#settings-goals">去设置</a></p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="data-table summary-table plan-table">
+      <thead><tr><th></th><th class="num">计划</th><th class="num">实际</th><th class="num">对比</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">每周变化</th>
+          <td class="num">−{{ plan.weekly_kg|num(2) }} kg</td>
+          <td class="num">{% if proj.weekly_kg is not none %}{{ '−' if proj.weekly_kg < 0 else '+' }}{{ proj.weekly_kg|abs|num(2) }} kg{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="num">
+            {%- if proj.weekly_kg is not none -%}
+              {%- set ratio = (-proj.weekly_kg) / plan.weekly_kg * 100 -%}
+              <span class="{{ 'good' if ratio >= 90 else 'warn-text' }}">计划的 {{ ratio|round|int }}%</span>
+            {%- else %}<span class="muted">—</span>{% endif -%}
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">达标日期</th>
+          <td class="num">{{ plan.target_date|md }}</td>
+          <td class="num">{% if proj.projected_date %}{{ proj.projected_date|md }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="num">
+            {%- if proj.days_vs_target is not none -%}
+              {%- if proj.days_vs_target < 0 %}<span class="good">早 {{ -proj.days_vs_target }} 天</span>
+              {%- elif proj.days_vs_target > 0 %}<span class="warn-text">晚 {{ proj.days_vs_target }} 天</span>
+              {%- else %}正好{% endif -%}
+            {%- else %}<span class="muted">—</span>{% endif -%}
+          </td>
+        </tr>
+        {% if goals.kcal %}
+        <tr>
+          <th scope="row">本期平均摄入</th>
+          <td class="num">{{ goals.kcal|num(0) }} kcal</td>
+          <td class="num">{% if period.avg_intake_kcal %}{{ period.avg_intake_kcal|num(0) }} kcal{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="num">{% if period.avg_intake_kcal %}{{ '+' if period.avg_intake_kcal > goals.kcal else '−' }}{{ (period.avg_intake_kcal - goals.kcal)|abs|num(0) }} kcal{% else %}<span class="muted">—</span>{% endif %}</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted chart-note">
+    当前体重 {{ progress.current.kg|num }} kg（{{ progress.current.label }}），距目标 {{ goals.target_weight_kg|num }} kg 还有 {{ plan.to_lose_kg|num(1) }} kg。
+    实际速度用本期最后一天往前 28 天的称重趋势{% if proj.reason and not proj.projected_date %}；{{ proj.reason }}{% endif %}。
+    平均摄入只算完整记录日。
+  </p>
+  {% endif %}
+</article>

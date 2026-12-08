@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% from "partials/spark.html" import spark_line, spark_bars, spark_balance %}
+{% from "partials/week_strip.html" import week_strip_nav %}
+{% from "partials/home_mobile.html" import home_mobile_top, home_mobile_cards %}
+{% block title %}首页 · {{ app_name }}{% endblock %}
+{% block body_class %} page-home{% endblock %}
+
+{% macro signed(value, digits=0) -%}
+{{ '+' if value > 0 else ('−' if value < 0 else '') }}{{ value|abs|num(digits) }}
+{%- endmacro %}
+
+{% block content %}
+<div id="home-body" data-ctx-date="{{ selected.isoformat() }}">
+{% set sel_q = '' if is_today else '?date=' ~ selected.isoformat() %}
+{% set day_q = '' if is_today else '?day=' ~ selected.isoformat() %}
+{% set which = '今天' if is_today else '这天' %}
+{% macro nav_svg(href) -%}
+<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ nav_icons[href] }}"></path></svg>
+{%- endmacro %}
+
+{{ home_mobile_top(selected, today, is_today, days_ago, range_key, default_range, daily_summary, ai_dot, nav_icons) }}
+
+<div class="page-head home-head">
+  {% set title_kicker, title_main = day_title(selected, today) %}
+  <div>
+    <div class="kicker">{{ title_kicker }}</div>
+    <h1 class="home-title">
+      {{ title_main }}
+      {% if is_today and day_hint() %}<small class="day-hint" data-day-hint>{{ day_hint() }}</small>{% endif %}
+      {% if not is_today %}
+      {% if days_ago == 2 %}<small class="muted">前天</small>{% elif days_ago > 2 %}<small class="muted">{{ days_ago }} 天前</small>{% endif %}
+      <a class="past-pill" href="/{{ '?range=' ~ range_key if range_key != default_range else '' }}">查看的是过去的日期 · 回到今天</a>{% endif %}
+    </h1>
+  </div>
+  {# 三个同级的胶囊按钮，前面带对应栏目的图标；看过去的日期时直接记到那一天 #}
+  <div class="quick-actions">
+    <a class="quick-btn" href="/diary{{ sel_q }}">{{ nav_svg('/diary') }}<span>记录饮食</span></a>
+    <a class="quick-btn" href="/exercise{{ day_q }}">{{ nav_svg('/exercise') }}<span>记录运动</span></a>
+    <a class="quick-btn" href="/weight{{ day_q }}">{{ nav_svg('/weight') }}<span>记录体重</span></a>
+  </div>
+</div>
+
+{# ---------- 一周日期条（参考 MacroFactor / MyFitnessPal / Apple 健身）：点哪天，上半部分就显示哪天 ---------- #}
+{% set range_q = '&range=' ~ range_key if range_key != default_range else '' %}
+{{ week_strip_nav(week_strip, selected, today, prev_week, next_week, base_url="/", extra_query=range_q, limit_max=true) }}
+
+{% include "partials/home_plans_desktop.html" %}
+
+{% if checklist %}
+<article class="card">
+  <h2>开始使用</h2>
+  <ul class="checklist">
+    {% for label, done, href in checklist %}
+    <li class="{{ 'done' if done else 'todo' }}">
+      <span class="check" aria-hidden="true">{{ '✓' if done else '○' }}</span>
+      {% if not done %}<a href="{{ href }}">{{ label }}</a>{% else %}{{ label }}{% endif %}
+      <span class="visually-hidden">{{ '（已完成）' if done else '（未完成）' }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</article>
+{% endif %}
+
+{# ---------- 手机版首页总览（≤640px 显示，电脑版隐藏） ---------- #}
+{{ home_mobile_cards(selected, is_today, sel_q, day_q, day, progress, balance_card, water, sodium, latest_weight, weight, trends, projection, week_exercise, plans_strip, nav_icons, range_chip) }}
+
+{# ---------- 今天：便当盒 ---------- #}
+<div class="bento home-bento">
+  {# 主卡片：今日摄入（饮食 = 橙），里面嵌三张白色小卡 #}
+  <article class="card b-hero tone-food">
+    <div class="b-head">
+      <h2><span class="b-ic" aria-hidden="true">🔥</span>{{ '今日摄入' if is_today else '这天摄入' }}</h2>
+      {% if progress.kcal_target %}
+      <span class="b-chip{{ ' over' if progress.kcal_remaining < 0 }}">{% if progress.kcal_remaining >= 0 %}{{ '还可摄入' if is_today else '比目标少' }} {{ progress.kcal_remaining|num(0) }} kcal{% else %}已超出 {{ (-progress.kcal_remaining)|num(0) }} kcal{% endif %}</span>
+      {% endif %}
+    </div>
+    <a class="b-hero-main" href="/diary{{ sel_q }}">
+      {% if progress.kcal_target %}
+      <svg class="ring{{ ' over' if progress.kcal_percent > 100 }}" viewBox="0 0 80 80" width="164" height="164" role="img"
+           aria-label="热量进度 {{ progress.kcal_percent|num(0) }}%">
+        <circle class="ring-track" cx="40" cy="40" r="{{ kcal_ring.r }}"></circle>
+        <circle class="ring-fill" cx="40" cy="40" r="{{ kcal_ring.r }}"
+                stroke-dasharray="{{ kcal_ring.filled }} {{ kcal_ring.c }}" transform="rotate(-90 40 40)"></circle>
+        <text class="ring-pct" x="40" y="41" text-anchor="middle">{{ progress.kcal_percent|num(0) }}%</text>
+        <text class="ring-sub" x="40" y="52" text-anchor="middle">目标 {{ progress.kcal_target|num(0) }}</text>
+      </svg>
+      {% endif %}
+      <div>
+        <div class="b-label">已摄入</div>
+        <div class="b-big num">{{ progress.kcal|num(0) }}<small>kcal</small></div>
+        <div class="b-sub">
+          {% if meal_kcal %}{% for label, kcal in meal_kcal %}{{ label }} {{ kcal|num(0) }}{{ ' · ' if not loop.last }}{% endfor %}
+          {% else %}{{ which }}还没有饮食记录{% endif %}
+          {% if not progress.kcal_target %} · 还没有设定每日热量目标{% endif %}
+        </div>
+      </div>
+    </a>
+    <div class="b-minis">
+      <a class="b-mini" href="/exercise{{ day_q }}">
+        <div class="b-mini-label"><span class="dot move"></span>运动消耗</div>
+        <div class="b-mid num move-text">{{ day.exercise_kcal|num(0) }}<small>kcal</small></div>
+        <div class="b-mini-foot">{% if day.exercises %}{{ day.exercises|length }} 次{% if day.exercises|selectattr('is_estimate')|list %} · 估算值{% endif %}{% else %}{{ which }}没有运动{% endif %}</div>
+      </a>
+      <a class="b-mini" href="/balance">
+        <div class="b-mini-label" title="{{ balance_card.tip }}">{{ balance_card.title }}</div>
+        {% if balance_card.value is not none %}
+        <div class="b-mid num{{ ' warn-text' if balance_card.surplus }}">{{ balance_card.amount|num(0) }}<small>kcal</small></div>
+        {% else %}
+        <div class="b-mid">—</div>
+        {% endif %}
+        <div class="b-mini-foot">{{ balance_card.foot }}</div>
+      </a>
+      {% include "partials/home_water_desktop.html" %}
+    </div>
+  </article>
+
+  {# 体重（体重 = 橙，白底） #}
+  <a class="card b-card b-weight" href="/weight{{ day_q }}">
+    <div class="b-head"><h2><span class="b-ic food" aria-hidden="true">⚖️</span>体重{% if latest_weight and day.weight is none %} <small class="muted">· {{ latest_weight.local_date|md }}</small>{% endif %}</h2></div>
+    {% if latest_weight %}
+    <div class="b-mid num">{{ (day.weight if day.weight is not none else latest_weight.weight_kg)|num }}<small>kg</small></div>
+    {% else %}
+    <div class="b-mid">—</div>
+    {% endif %}
+    <div class="b-sub">
+      {% if goals.target_weight_kg and latest_weight %}
+      {% set gap = latest_weight.weight_kg - goals.target_weight_kg %}
+      {% if gap|abs < 0.05 %}已达到目标 {{ goals.target_weight_kg|num }} kg{% else %}距目标 {{ goals.target_weight_kg|num }} kg 还差 {{ gap|abs|num }} kg{% endif %}
+      {% elif day.weight is none %}{{ '今天还没称重' if is_today else '这天没有称重' }}{% else %}{{ '今天已称重' if is_today else '这天已称重' }}{% endif %}
+    </div>
+    {% if projection and projection.weigh_ins >= 3 and projection.projected_date %}
+    <div class="b-foot">预计 {{ projection.projected_date|md }} 达标</div>
+    {% endif %}
+    {% if deadline %}<div class="b-foot">期限 {{ deadline|md }} · 剩 {{ (deadline - today).days }} 天</div>{% endif %}
+  </a>
+
+  {# 运动（运动 = 薄荷） #}
+  <a class="card b-card b-move tone-move" href="/exercise{{ day_q }}">
+    <div class="b-head"><h2><span class="b-ic" aria-hidden="true">🏋️</span>{{ '今日运动' if is_today else '这天运动' }}</h2></div>
+    {% if day.exercises %}
+    <div class="b-chips">
+      {% for e in day.exercises[:3] %}<span class="b-pill">{{ e.name }}{% if e.sets %} · {{ e.sets }} 组{% elif e.duration_min %} · {{ e.duration_min|dur }}{% endif %}</span>{% endfor %}
+      {% if day.exercises|length > 3 %}<span class="b-pill">+{{ day.exercises|length - 3 }}</span>{% endif %}
+    </div>
+    {% else %}
+    <div class="b-sub">{{ which }}还没有运动记录</div>
+    {% endif %}
+    <div class="b-foot">本周 {{ week_exercise.days }} 天 · {{ week_exercise.count }} 次 · <b class="move-text">{{ week_exercise.kcal|num(0) }} kcal</b></div>
+  </a>
+
+  {# 三大营养素 + 钠 #}
+  <article class="card b-macros span-2">
+    <div class="b-head">
+      <h2><span class="b-ic food" aria-hidden="true">🥗</span>三大营养素</h2>
+      <a class="more" href="/diary{{ sel_q }}">饮食记录 ›</a>
+    </div>
+    <div class="b-macro-row">
+      {% for m in progress.macros %}
+      {% set met = m.key == 'protein' and m.target and m.grams >= m.target %}
+      {% set over = m.key != 'protein' and m.target and m.grams > m.target %}
+      <div class="b-macro m-{{ m.key }}">
+        <div class="b-macro-head"><span><span class="dot m-{{ m.key }}"></span>{{ m.label }}</span>
+          <span class="muted{{ ' over' if over }}{{ ' met' if met }}">{% if m.target %}{% if met %}{% set extra = (m.grams - m.target)|num %}✓ 已达标{% if extra != '0' %} · 多 {{ extra }} g{% endif %}{% elif over %}超出 {{ (m.grams - m.target)|num(0) }} g{% else %}还差 {{ (m.target - m.grams)|num(0) }} g{% endif %}{% else %}未设目标{% endif %}</span></div>
+        <div class="b-macro-num num">{{ m.grams|num(0) }}<small> / {% if m.target %}{{ m.target|num(0) }} {% endif %}g</small></div>
+        <div class="b-bar"><span class="{{ 'over' if over }}" style="width: {{ ([m.percent_of_target, 100]|min|round(1)) if m.target else 0 }}%"></span></div>
+        <div class="b-macro-foot muted">{{ (m.grams * (9 if m.key == 'fat' else 4))|num(0) }} kcal · 供能 {{ m.kcal_share|num(0) }}%</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="b-sodium{{ ' over' if sodium.over }}">
+      <span class="b-sodium-name"><span class="dot sodium"></span>钠</span>
+      {% if sodium.mg is not none %}
+      <span class="num"><b>{{ sodium.mg|num(0) }}</b> mg</span>
+      <span class="b-bar"><span class="{{ 'over' if sodium.over }}" style="width: {{ [sodium.percent, 100]|min|round(1) }}%"></span></span>
+      <span class="muted">上限 {{ sodium.limit|num(0) }} mg · {% if sodium.over %}⚠ 已超出 {{ (sodium.mg - sodium.limit)|num(0) }} mg{% else %}约合 {{ (sodium.mg * 2.54 / 1000)|num(1) }} g 盐{% endif %}{% if sodium.known < sodium.total %} · {{ sodium.total }} 条记录里只有 {{ sodium.known }} 条带钠含量{% endif %}</span>
+      {% else %}
+      <span class="muted">上限 {{ sodium.limit|num(0) }} mg · {% if sodium.total %}{{ which }}的记录都没有钠数据{% else %}{{ which }}还没有饮食记录{% endif %}</span>
+      {% endif %}
+    </div>
+  </article>
+</div>
+
+{# ---------- 趋势 ---------- #}
+<div class="section-head">
+  <h2 class="section-title kicker">趋势 · {{ range_start|md }} 至今</h2>
+  <nav class="range-row" aria-label="时间范围">
+    {% for key, label in ranges %}
+    <a href="/?range={{ key }}{{ '' if is_today else '&date=' ~ selected.isoformat() }}" data-keep-scroll {% if key == range_key %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
+<div class="sum-grid">
+  {# 1. 体重 #}
+  <a class="card sum-card tone-f" href="/weight">
+    <div class="sum-head">
+      <span class="sum-title"><span class="b-ic food" aria-hidden="true">📉</span>体重</span>
+      <span class="sum-go">体重页 ›</span>
+    </div>
+    {% if weight.last is not none %}
+    <div class="sum-val num">{{ weight.last|num }} <small>kg</small></div>
+    <div class="sum-sub">
+      {%- if weight.change is not none %}{{ range_prefix }} {{ signed(weight.change, 1) }} kg{% elif weight.count == 1 %}{{ range_prefix }}只有 1 次称重{% endif -%}
+      {%- if trend_28d.weekly_kg is not none %}{% if weight.change is not none or weight.count == 1 %} · {% endif %}<b>每周 {{ signed(trend_28d.weekly_kg, 2) }} kg</b>{% endif -%}
+      {%- if projection and projection.weigh_ins >= 3 and projection.projected_date %} · 预计 {{ projection.projected_date|md }} 达标{% if projection.days_vs_target is not none %}（{% if projection.days_vs_target < 0 %}早 {{ -projection.days_vs_target }} 天{% elif projection.days_vs_target > 0 %}晚 {{ projection.days_vs_target }} 天{% else %}正好{% endif %}）{% endif %}{% endif -%}
+    </div>
+    {% if trends.weight_spark %}<div class="sum-viz">{{ spark_line(trends.weight_spark) }}</div>{% endif %}
+    {% else %}
+    <div class="sum-val">—</div>
+    <div class="sum-sub">{{ range_prefix }}还没有体重记录</div>
+    {% endif %}
+  </a>
+
+  {# 2. 每日摄入 #}
+  <a class="card sum-card tone-f" href="/reports">
+    <div class="sum-head">
+      <span class="sum-title"><span class="b-ic food" aria-hidden="true">🍽️</span>每日摄入</span>
+      <span class="sum-go">周期回顾 ›</span>
+    </div>
+    {% if period.avg_intake_kcal is not none %}
+    <div class="sum-val num">{{ period.avg_intake_kcal|num(0) }} <small>kcal/天</small></div>
+    <div class="sum-sub">完整记录 {{ period.complete_days }} 天{% if goals.kcal %} · 目标 {{ goals.kcal|num(0) }}{% if trends.intake_over_days %} · 超标 10% 共 {{ trends.intake_over_days }} 天{% endif %}{% endif %}</div>
+    {% if trends.intake_spark %}<div class="sum-viz">{{ spark_bars(trends.intake_spark) }}</div>{% endif %}
+    {% else %}
+    <div class="sum-val">—</div>
+    <div class="sum-sub">{% if period.logged_days %}{{ range_prefix }}有 {{ period.logged_days }} 天记录，未达完整记录门槛{% else %}{{ range_prefix }}还没有饮食记录{% endif %}</div>
+    {% if trends.intake_spark %}<div class="sum-viz">{{ spark_bars(trends.intake_spark) }}</div>{% endif %}
+    {% endif %}
+  </a>
+
+  {# 3. 每日能量差 #}
+  <a class="card sum-card tone-f" href="/balance">
+    <div class="sum-head">
+      <span class="sum-title"><span class="b-ic food" aria-hidden="true">⚖️</span>每日能量差</span>
+      <span class="sum-go">能量平衡 ›</span>
+    </div>
+    {% if period.avg_balance is not none %}
+    <div class="sum-val num">{{ signed(period.avg_balance) }} <small>kcal/天</small></div>
+    <div class="sum-sub">完整记录日平均 · {{ trends.deficit_days }} 天缺口、{{ trends.surplus_days }} 天盈余</div>
+    {% if trends.balance_spark %}<div class="sum-viz">{{ spark_balance(trends.balance_spark) }}</div>{% endif %}
+    {% else %}
+    <div class="sum-val">—</div>
+    <div class="sum-sub">需要个人资料、体重和完整的饮食记录</div>
+    {% endif %}
+  </a>
+
+  {# 4. 每周运动消耗 #}
+  <a class="card sum-card tone-m" href="/exercise">
+    <div class="sum-head">
+      <span class="sum-title"><span class="b-ic move" aria-hidden="true">🏋️</span>{{ trends.exercise_title }}</span>
+      <span class="sum-go">运动页 ›</span>
+    </div>
+    {% if trends.week_exercise_kcal is not none %}
+    <div class="sum-val num move-text">{{ trends.week_exercise_kcal|num(0) }} <small>kcal 本周</small></div>
+    <div class="sum-sub">{{ range_prefix }} {{ period.exercise_days }} 天有运动 · 共 {{ period.exercise_count }} 次 · 合计 {{ period.exercise_kcal_total|num(0) }} kcal</div>
+    {% if trends.exercise_spark %}<div class="sum-viz">{{ spark_bars(trends.exercise_spark) }}</div>{% endif %}
+    {% else %}
+    <div class="sum-val">—</div>
+    <div class="sum-sub">{{ range_prefix }}还没有运动记录</div>
+    {% endif %}
+  </a>
+
+  {# 5. 饮水 #}
+  <a class="card sum-card" href="/diary#diary-water">
+    <div class="sum-head">
+      <span class="sum-title"><span class="b-ic water" aria-hidden="true">💧</span>饮水</span>
+      <span class="sum-go">饮食页 ›</span>
+    </div>
+    {% if trends.water_avg is not none %}
+    <div class="sum-val num">{{ trends.water_avg|num(0) }} <small>ml/天</small></div>
+    <div class="sum-sub">{{ range_prefix }}有 {{ trends.water_days }} 天记录 · 目标 {{ goals.water_ml|num(0) }} ml</div>
+    {% if trends.water_spark %}<div class="sum-viz">{{ spark_bars(trends.water_spark) }}</div>{% endif %}
+    {% else %}
+    <div class="sum-val">—</div>
+    <div class="sum-sub">{{ range_prefix }}还没有饮水记录</div>
+    {% endif %}
+  </a>
+
+  {# 6. 钠摄入 #}
+  <a class="card sum-card" href="/diary">
+    <div class="sum-head">
+      <span class="sum-title"><span class="b-ic sodium" aria-hidden="true">🧂</span>钠摄入</span>
+      <span class="sum-go">饮食页 ›</span>
+    </div>
+    {% if trends.sodium_avg is not none %}
+    <div class="sum-val num">{{ trends.sodium_avg|num(0) }} <small>mg/天</small></div>
+    <div class="sum-sub">{{ range_prefix }}按 {{ trends.sodium_days }} 个完整记录日 · 上限 {{ goals.sodium_mg|num(0) }} mg</div>
+    {% if trends.sodium_spark %}<div class="sum-viz">{{ spark_bars(trends.sodium_spark) }}</div>{% endif %}
+    {% else %}
+    <div class="sum-val">—</div>
+    <div class="sum-sub">{{ range_prefix }}还没有带钠数据的完整记录日</div>
+    {% endif %}
+  </a>
+
+  {# 7. 围度（占 2 列） #}
+  <a class="card sum-card sum-span-2" href="/weight#measurements">
+    <div class="sum-head">
+      <span class="sum-title"><span class="b-ic food" aria-hidden="true">📏</span>围度</span>
+      <span class="sum-go">体重页 ›</span>
+    </div>
+    {% if trends.measures %}
+    <div class="sum-measures">
+      {% for m in trends.measures %}
+      <div class="sum-m">
+        <div class="sum-m-top"><span>{{ m.label }}</span><b>{{ m.latest|num }} <small>cm</small></b></div>
+        <div class="sum-m-sub">
+          {% if m.change is none %}{{ m.latest_date|md }} · 仅 1 次记录
+          {% elif m.change|abs < 0.05 %}{{ m.first_date|md }} 以来持平 · {{ m.count }} 次
+          {% else %}{{ m.first_date|md }} 以来 {{ '↑' if m.change > 0 else '↓' }} {{ m.change|abs|num }} cm · {{ m.count }} 次{% endif %}
+        </div>
+        {% if m.spark %}{{ spark_line(m.spark) }}{% else %}<div class="sum-m-flat">记录 2 次后显示趋势</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="sum-val">—</div>
+    <div class="sum-sub">{{ range_prefix }}还没有围度记录</div>
+    {% endif %}
+  </a>
+</div>
+
+</div>
+{% endblock %}

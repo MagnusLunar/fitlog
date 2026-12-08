@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set show_nav = false %}
+{% block title %}登录 · {{ app_name }}{% endblock %}
+{% block content %}
+<article class="auth-card">
+  <h1>{{ app_name }}</h1>
+  {% if error %}<p class="notice err" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>
+      登录密码
+      <input type="password" name="password" required autofocus autocomplete="current-password">
+    </label>
+    <button type="submit">登录</button>
+  </form>
+</article>
+{% endblock %}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Fitlog" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">#F6EEE6</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowSplashScreenBackground">#F6EEE6</item>
+        <!-- 系统启动图里的圆和火焰（和 LoadingScreen 一致）。
+             图标背景色设成和窗口背景同色（看不出来）：这样系统一定按「带图标背景」的规则处理
+             （画布 240dp、正中直径 160dp 的可见圆），ic_splash_icon.xml 的 240 画布、96dp 圆才对得上；
+             不设的话系统可能改按「无背景」规则（288dp 画布 / 192dp 圆），圆会被放大。
+             160dp 的背景圆和窗口同色，看不见。 -->
+        <item name="android:windowSplashScreenIconBackgroundColor">#F6EEE6</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+    </style>
+</resources>

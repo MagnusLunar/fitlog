@@ -1,0 +1,503 @@
+{% extends "base.html" %}
+{% set folder = ("exercise", "evaluation") %}
+{% from "partials/macros.html" import back_link, info_btn, info_pop, mob_top %}
+{% block body_class %} page-ex-sub page-eval{% endblock %}
+{% block title %}训练评估 · {{ app_name }}{% endblock %}
+{% block head %}
+<script src="/static/vendor/chart.umd.min.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/charts.js?v={{ asset_v }}" defer></script>
+{% endblock %}
+{% block content %}
+{% set p = ev.params %}
+{{ mob_top('训练评估', sub=(ev.start.month ~ '/' ~ ev.start.day ~ '–' ~ ev.end.month ~ '/' ~ ev.end.day), back_url='/exercise', back_label='运动') }}
+<div class="page-head">
+  <div class="mx-desk-only">
+    <span class="mx-mob-only">{{ back_link('运动', '/exercise') }}</span>
+    <h1>训练评估 <small class="muted head-sub">{{ ev.start|md }} ~ {{ ev.end|md }}</small></h1>
+  </div>
+  <div class="page-actions segmented" aria-label="评估窗口">
+    {% for w in windows %}
+    <a role="button" class="small-button {{ '' if w == weeks else 'secondary outline' }}" href="/exercise/evaluation?weeks={{ w }}"
+       {% if w == weeks %}aria-current="true"{% endif %}>{{ w }} 周</a>
+    {% endfor %}
+  </div>
+</div>
+{% include "partials/notice.html" %}
+
+{% if not ev.has_data %}
+<article><p class="muted empty">最近 {{ weeks }} 周还没有按组记录的训练。<a href="/exercise/workout/new">记录训练</a>后这里会显示进步和风险评估。</p></article>
+{% else %}
+
+<div class="eval-kpis">
+  <article class="kpi">
+    <div class="stat-label"><span class="b-ic" aria-hidden="true">🏋️</span>训练次数</div>
+    <div class="stat-value">{{ ev.workouts }} <small>次</small></div>
+    <div class="muted kpi-sub">平均每周 {{ (ev.workouts / weeks)|num(1) }} 次</div>
+  </article>
+  <article class="kpi">
+    <div class="stat-label"><span class="b-ic" aria-hidden="true">🧱</span>正式组</div>
+    <div class="stat-value">{{ ev.work_sets }} <small>组</small></div>
+    <div class="muted kpi-sub">训练量 {{ (ev.volume_kg / 1000)|num(1) }} 吨</div>
+  </article>
+  <article class="kpi">
+    <div class="stat-label"><span class="b-ic" aria-hidden="true">📐</span>训练负荷变化{{ info_pop('eval-acwr-tip', '训练负荷变化说明') }}</div>
+    <small id="eval-acwr-tip" class="muted info-tip-panel stat-tip" data-info-panel data-info-hidden hidden>英文名 ACWR（急慢性负荷比）：最近 7 天的训练量，除以最近 28 天的周平均训练量。1 左右表示和平时差不多，低于 0.8 是比平时少，超过 {{ p.acwr_high|num(1) }} 是骤增，受伤风险变高。</small>
+    {% if ev.load %}
+    <div class="stat-value {{ 'bad' if ev.load.ratio > p.acwr_high else ('good' if 0.8 <= ev.load.ratio <= 1.3 else '') }}">{{ ev.load.ratio|num(2) }}</div>
+    <div class="muted kpi-sub">{{ ev.load.verdict }}</div>
+    {% else %}
+    <div class="stat-value muted">—</div><div class="muted kpi-sub">训练历史不足 3 周</div>
+    {% endif %}
+  </article>
+  <article class="kpi">
+    <div class="stat-label"><span class="b-ic" aria-hidden="true">🏆</span>个人纪录</div>
+    <div class="stat-value good">{{ ev.prs|length }} <small>项</small></div>
+    <div class="muted kpi-sub">{{ ev.prs|map(attribute='movement')|unique|list|length }} 个动作刷新</div>
+  </article>
+  <article class="kpi eval-kpi-status">
+    <div class="stat-label"><span class="b-ic" aria-hidden="true">🧭</span>动作状态</div>
+    <div class="status-mix" data-status-filter>
+      {% for key, label in (('progress', '进步'), ('steady', '持平'), ('plateau', '停滞'), ('regress', '下降')) %}
+      {% set n = counts[key] %}
+      <button type="button" class="st st-{{ key }} st-filter" data-filter-status="{{ key }}" data-filter-label="{{ label }}"
+              {% if not n %}disabled{% endif %} aria-pressed="false">{{ label }} {{ n }}</button>
+      {% endfor %}
+      {% if counts.idle %}
+      <button type="button" class="st st-idle st-filter" data-filter-status="idle" data-filter-label="近期没做"
+              aria-pressed="false">近期没做 {{ counts.idle }}</button>
+      {% endif %}
+    </div>
+    {% if counts.few %}<div class="muted kpi-sub eval-st-few">另有 {{ counts.few }} 个动作次数太少</div>{% endif %}
+  </article>
+</div>
+
+{% macro eval_chevron() -%}
+<span class="eval-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+{%- endmacro %}
+
+<div class="grid eval-two">
+  <article class="eval-flags">
+    <details class="eval-sec" data-eval-sec="flags" open>
+      <summary class="eval-sec-head">
+        <h2><span class="b-ic" aria-hidden="true">⚠️</span>风险与提示{{ info_btn('eval-tip-flags', '风险与提示说明') }} <small id="eval-tip-flags" class="muted info-tip-panel mob-collapsible" data-info-panel>程序按阈值判断，阈值可在设置里调整</small></h2>
+        {{ eval_chevron() }}
+      </summary>
+      <div class="eval-sec-body">
+        {% if ev.flags %}
+        <ul class="flag-list" data-expand-box="eval-flags">
+          {% set flag_cat_cls = {'下降': ' flag-cat-regress', '停滞': ' flag-cat-plateau', '近期没做': ' flag-cat-idle'} %}
+          {% for f in ev.flags %}
+          <li class="flag flag-{{ f.level }}{{ ' is-extra' if loop.index > 3 }}">
+            <span class="flag-level">{{ {'high': '注意', 'medium': '留意', 'info': '提示'}[f.level] }}</span>
+            <div><strong>{{ f.title }}</strong> <span class="tag{{ flag_cat_cls.get(f.category, '') }}">{{ f.category }}</span><br><span class="muted">{{ f.detail }}</span></div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if ev.flags|length > 3 %}
+        <button type="button" class="mob-more-btn eval-flag-more" data-expand-btn="eval-flags"
+                data-label-closed="展开其余 {{ ev.flags|length - 3 }} 条" data-label-open="收起"
+                aria-expanded="false">展开其余 {{ ev.flags|length - 3 }} 条</button>
+        {% endif %}
+        {% else %}
+        <p class="muted empty">没有发现需要注意的问题。</p>
+        {% endif %}
+        {% if ev.unlabeled %}
+        <p class="muted small-note">没有标注肌群、未计入肌群统计的动作：{{ ev.unlabeled|join('、') }}。可以在动作库里补上。</p>
+        {% endif %}
+      </div>
+    </details>
+  </article>
+
+  <article class="eval-recovery">
+    {% set r = ev.recovery %}
+    <details class="eval-sec" data-eval-sec="recovery" open>
+      <summary class="eval-sec-head">
+        <h2><span class="b-ic" aria-hidden="true">🍽️</span>恢复{{ info_btn('eval-tip-recovery', '恢复说明') }} <small id="eval-tip-recovery" class="muted info-tip-panel mob-collapsible" data-info-panel>最近 {{ r.days }} 天的饮食和体重</small></h2>
+        {{ eval_chevron() }}
+      </summary>
+      <div class="eval-sec-body">
+        <dl class="recovery-list">
+          <div><dt>平均每日能量差</dt>
+            <dd class="{{ 'bad' if r.avg_balance_kcal is not none and -r.avg_balance_kcal > p.deficit_high }}">
+              {% if r.avg_balance_kcal is not none %}{{ '%+d'|format(r.avg_balance_kcal) }} kcal{% else %}—{% endif %}
+              <small class="muted">缺口上限 {{ p.deficit_high|num(0) }}</small></dd></div>
+          <div><dt>蛋白质</dt>
+            <dd class="{{ 'bad' if r.protein_per_kg is not none and r.protein_per_kg < p.protein_min_per_kg else ('good' if r.protein_per_kg) }}">
+              {% if r.protein_per_kg is not none %}{{ r.protein_per_kg|num(2) }} g/kg <small class="muted">（平均 {{ r.avg_protein_g }} g）</small>{% else %}—{% endif %}
+              <small class="muted">下限 {{ p.protein_min_per_kg|num }}</small></dd></div>
+          <div><dt>体重趋势</dt>
+            <dd class="{{ 'bad' if r.weekly_loss_pct is not none and r.weekly_loss_pct > p.loss_rate_high }}">
+              {% if r.weekly_loss_kg is not none %}每周 {{ '%+.2f'|format(-r.weekly_loss_kg) }} kg <small class="muted">（{{ r.weekly_loss_pct|num(2) }}% 体重）</small>{% else %}称重不足{% endif %}
+              <small class="muted">上限 {{ p.loss_rate_high|num }}%</small></dd></div>
+          <div><dt>完整记录天数</dt><dd>{{ r.complete_days }} / {{ r.days }} 天</dd></div>
+        </dl>
+        <p class="muted small-note">
+          {% if r.strained %}热量、蛋白质或减重速度有超出阈值的项，力量停滞或下降时优先从恢复找原因。
+          {% else %}饮食和减重速度在阈值内，减脂期力量持平属正常。{% endif %}
+        </p>
+      </div>
+    </details>
+  </article>
+</div>
+
+<article class="viz-root eval-movements" id="movements">
+  <details class="eval-sec" data-eval-sec="movements" open>
+    <summary class="eval-sec-head">
+      <h2><span class="b-ic" aria-hidden="true">📈</span>力量进步{{ info_btn('eval-tip-movements eval-tip-movements-foot', '力量进步说明') }} <small id="eval-tip-movements" class="muted info-tip-panel mob-collapsible" data-info-panel>估算 1RM = 重量 × (1 + 次数 ÷ 30)，只用 ≤ {{ p.e1rm_max_reps }} 次的正式组；自重动作看单组最多次数；点一行看趋势图</small></h2>
+      {{ eval_chevron() }}
+    </summary>
+    <div class="eval-sec-body">
+      <div class="eval-filter-bar" data-eval-filter-bar hidden>
+        <span class="st" data-eval-filter-pill>只看：<span data-eval-filter-label></span><button type="button" class="eval-filter-clear" data-eval-filter-clear aria-label="清除筛选">×</button></span>
+      </div>
+      <div class="eval-split">
+        <div class="table-wrap">
+          <table class="eval-table eval-mov-table" data-eval-movements-table>
+            <thead><tr><th>动作</th><th class="num">次数</th><th>最近一次最好的组</th><th class="num">估算 1RM</th><th class="num">变化</th><th class="num">每周</th><th>趋势</th></tr></thead>
+            <tbody data-expand-box="eval-mov">
+              {% for m in ev.progress %}
+              <tr data-status="{{ m.status }}" data-mov-key="{{ m.key }}" class="{{ 'selected' if chart_selected and chart_selected.key == m.key }}{{ ' clickable' if m.series|length >= 2 }}{{ ' is-extra' if loop.index > 8 }}"
+                  {% if m.series|length >= 2 %}hx-get="/exercise/evaluation/chart?key={{ m.key|urlencode }}&amp;weeks={{ weeks }}" hx-target="#e1rm-chart" hx-swap="outerHTML" tabindex="0"{% endif %}>
+                <td class="name"><span class="ev-mov-nm">{{ m.name }}</span><span class="st st-{{ m.status }}">{{ m.status_label }}</span></td>
+                <td class="num ev-mov-cnt">{{ m.sessions }}</td>
+                <td class="muted ev-mov-top">{{ m.top_set }} <small>{{ m.last_day|md }}</small></td>
+                <td class="num ev-mov-1rm"><strong>{{ m.latest|num(1) }}</strong> <small class="muted">{{ m.unit }}</small></td>
+                <td class="num ev-mov-chg {{ 'good' if m.change_pct and m.change_pct > 0 else ('bad' if m.change_pct and m.change_pct < 0) }}">{% if m.change_pct is not none %}{{ '%+.1f'|format(m.change_pct) }}%{% else %}—{% endif %}</td>
+                <td class="num muted ev-mov-wk">{% if m.per_week_pct is not none %}{{ '%+.1f'|format(m.per_week_pct) }}%{% else %}—{% endif %}</td>
+                <td class="ev-mov-spark">{% set pts = sparkline(m.series) %}{% if pts %}<svg class="spark spark-{{ m.status }}" viewBox="0 0 120 28" width="120" height="28" aria-hidden="true"><polyline points="{{ pts }}"/></svg>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {#- 默认只显示前 8 个动作，其余点「展开全部」（HTML 里仍然包含全部行，手机和电脑都一样） -#}
+          {% if ev.progress|length > 8 %}
+          <button type="button" class="mob-more-btn list-more-btn eval-mov-more" data-expand-btn="eval-mov" data-eval-mov-more
+                  data-label-closed="展开全部（{{ ev.progress|length }} 个）" data-label-open="收起"
+                  aria-expanded="false">展开全部（{{ ev.progress|length }} 个）</button>
+          {% endif %}
+        </div>
+        {% include "partials/evaluation_chart.html" %}
+      </div>
+      <p id="eval-tip-movements-foot" class="muted small-note info-tip-panel mob-collapsible" data-info-panel>停滞：最近 {{ p.plateau_weeks }} 周做了至少 3 次，但没有超过之前的最好成绩。下降：最近 2 次的平均比之前 4 周内的最好成绩低 5% 以上，且最近一次也低于它。估算 1RM 是估算值，同一个动作前后比较才有意义。近期没做：超过平时训练间隔的两倍没有练（比如伤病停练），不算停滞。</p>
+    </div>
+  </details>
+</article>
+
+<article class="viz-root eval-muscles">
+  <details class="eval-sec" data-eval-sec="muscles">
+    <summary class="eval-sec-head">
+      <h2><span class="b-ic" aria-hidden="true">💪</span>各肌群每周组数{{ info_btn('eval-tip-muscles', '各肌群每周组数说明') }} <small id="eval-tip-muscles" class="muted info-tip-panel mob-collapsible" data-info-panel>正式组：主要肌群计 1 组，次要计 0.5 组；参考 {{ p.sets_low|num(0) }}–{{ p.sets_high|num(0) }} 组（前臂、下背、内收肌、小腿按一半）</small></h2>
+      {{ eval_chevron() }}
+    </summary>
+    <div class="eval-sec-body">
+      <div class="table-wrap">
+        <table class="heat-table">
+          <thead>
+            <tr><th>肌群</th>
+              {% for w in ev.weeks %}<th class="num">{{ w|md(short_year=true) }}{% if loop.last and (ev.end - w).days < 6 %}<small>（未完）</small>{% endif %}</th>{% endfor %}
+              <th class="num">周平均</th><th class="num">近 14 天周均</th><th>参考</th><th>状态</th></tr>
+          </thead>
+          <tbody>
+            {% for m in muscle_rows %}
+            <tr>
+              <th scope="row">{{ m.label }}</th>
+              {% for v in m.weeks %}
+              {% set level = 0 if v == 0 else (1 if v < m.low * 0.5 else (2 if v < m.low else (3 if v <= m.high else 4))) %}
+              <td class="num heat h{{ level }}">{{ v|num(1) if v else '' }}</td>
+              {% endfor %}
+              <td class="num"><strong>{{ m.average|num(1) }}</strong></td>
+              <td class="num">{{ m.recent_weekly|num(1) }}</td>
+              <td class="muted">{{ m.low|num(0) }}–{{ m.high|num(0) }}</td>
+              <td><span class="st st-m-{{ m.status }}">{{ m.status_label }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if untrained %}<p class="muted small-note">这段时间没练到：{{ untrained|join('、') }}。</p>{% endif %}
+    </div>
+  </details>
+</article>
+
+<div class="grid eval-two">
+  <article class="eval-balance">
+    <details class="eval-sec" data-eval-sec="balance">
+      <summary class="eval-sec-head">
+        <h2><span class="b-ic" aria-hidden="true">🔄</span>平衡{{ info_btn('eval-tip-balance', '平衡说明') }} <small id="eval-tip-balance" class="muted info-tip-panel mob-collapsible" data-info-panel>{{ ev.start|md }} 以来</small></h2>
+        {{ eval_chevron() }}
+      </summary>
+      <div class="eval-sec-body">
+        {% set b = ev.balance %}
+        <div class="ratio-row">
+          <div class="ratio-head"><strong>上肢 拉 : 推</strong>
+            <span class="{{ 'bad' if b.pull_push_ratio is not none and b.pull_push_ratio < p.pull_push_min else 'good' if b.pull_push_ratio is not none }}">{% if b.pull_push_ratio is not none %}{{ b.pull_push_ratio|num(2) }}{% else %}—{% endif %}</span></div>
+          {% set total = b.pull_sets + b.push_sets %}
+          <div class="ratio-bar" aria-hidden="true">{% if total %}<span class="pull" style="width: {{ (b.pull_sets / total * 100)|round(1) }}%"></span><span class="push" style="width: {{ (b.push_sets / total * 100)|round(1) }}%"></span>{% endif %}</div>
+          <div class="muted ratio-legend"><span>拉 {{ b.pull_sets }} 组（背阔肌、上背、三角肌后束、二头）</span><span>推 {{ b.push_sets }} 组（胸、三角肌前束、三头）</span></div>
+          <small class="muted">建议不低于 {{ p.pull_push_min|num }}，保护肩关节。</small>
+        </div>
+        <div class="ratio-row">
+          <div class="ratio-head"><strong>腘绳肌 : 股四头肌</strong>
+            <span class="{{ 'bad' if b.ham_quad_ratio is not none and b.ham_quad_ratio < p.ham_quad_min else 'good' if b.ham_quad_ratio is not none }}">{% if b.ham_quad_ratio is not none %}{{ b.ham_quad_ratio|num(2) }}{% else %}—{% endif %}</span></div>
+          {% set total = b.ham_sets + b.quad_sets %}
+          <div class="ratio-bar" aria-hidden="true">{% if total %}<span class="pull" style="width: {{ (b.ham_sets / total * 100)|round(1) }}%"></span><span class="push" style="width: {{ (b.quad_sets / total * 100)|round(1) }}%"></span>{% endif %}</div>
+          <div class="muted ratio-legend"><span>腘绳肌 {{ b.ham_sets|num(1) }} 组</span><span>股四头肌 {{ b.quad_sets|num(1) }} 组</span></div>
+          <small class="muted">建议不低于 {{ p.ham_quad_min|num }}，减少膝和腘绳肌拉伤的风险。</small>
+        </div>
+      </div>
+    </details>
+  </article>
+
+  <article class="viz-root chart-card tone-move">
+    <details class="eval-sec" data-eval-sec="volume">
+      <summary class="eval-sec-head">
+        <h2><span class="b-ic" aria-hidden="true">📊</span>每周训练量{{ info_btn('eval-tip-volume', '每周训练量说明') }} <small id="eval-tip-volume" class="muted info-tip-panel mob-collapsible" data-info-panel>正式组 重量 × 次数</small></h2>
+        {{ eval_chevron() }}
+      </summary>
+      <div class="eval-sec-body">
+        {% if volume_chart %}
+        <div class="chart-box short">
+          <canvas data-chart="eval-volume-data" role="img" aria-label="最近 {{ weeks }} 周每周训练量柱状图"></canvas>
+        </div>
+        <script type="application/json" id="eval-volume-data">{{ volume_chart|tojson }}</script>
+        {% if ev.load %}<p class="muted small-note">最近 7 天 {{ ev.load.acute_kg }} kg，过去 4 周平均每周 {{ ev.load.chronic_weekly_kg }} kg。</p>{% endif %}
+        {% else %}<p class="muted empty">没有训练量数据。</p>{% endif %}
+      </div>
+    </details>
+  </article>
+</div>
+
+<article class="eval-prs">
+  <details class="eval-sec" data-eval-sec="prs">
+    <summary class="eval-sec-head">
+      <h2><span class="b-ic" aria-hidden="true">🏆</span>个人纪录{{ info_btn('eval-tip-prs', '个人纪录说明') }} <small id="eval-tip-prs" class="muted info-tip-panel mob-collapsible" data-info-panel>和这个动作以前所有的训练比；第一次做的不算。这段时间共 {{ ev.prs|length }} 项</small></h2>
+      {{ eval_chevron() }}
+    </summary>
+    <div class="eval-sec-body">
+      {% if pr_summary %}
+      <div class="table-wrap">
+        <table class="eval-table eval-pr-sum-table">
+          <thead><tr><th>动作</th><th class="num">刷新</th><th>估算 1RM / 单组最多次数</th><th>最大重量</th><th>单次训练量</th><th>最近一次</th></tr></thead>
+          <tbody>
+            {% for s in pr_summary %}
+            {% set pr_labels = {'main': '1RM/次数', 'weight': '最大重量', 'volume': '单次训练量'} %}
+            <tr>
+              <td class="name">{{ s.movement }}</td>
+              <td class="num">{{ s.count }} 次</td>
+              {% for kind in ('main', 'weight', 'volume') %}{% set r = s.best.get(kind) %}
+              <td class="pr-cell" data-col-label="{{ pr_labels[kind] }}">{% if r %}<strong class="good">{{ r.value|num(1) }}</strong> {{ r.unit }} <small class="muted">之前 {{ r.previous|num(1) }} · {{ r.day|md }}</small>{% else %}<span class="muted">—</span>{% endif %}</td>
+              {% endfor %}
+              <td class="muted pr-last">{{ s.last_day|md }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <details class="calc">
+        <summary>按日期查看全部 {{ ev.prs|length }} 项</summary>
+        <div class="table-wrap">
+        <table class="eval-table eval-pr-log-table">
+          <thead><tr><th>日期</th><th>动作</th><th>项目</th><th class="num">新纪录</th><th class="num">之前</th></tr></thead>
+          <tbody>
+            {% for r in ev.prs|reverse %}
+            <tr><td class="pr-day">{{ r.day|md }}</td><td class="pr-mv">{{ r.movement }}</td><td class="pr-kind">{{ r.label }}</td>
+              <td class="num good pr-new"><strong>{{ r.value|num(1) }}</strong> {{ r.unit }}</td><td class="num muted pr-prev">{{ r.previous|num(1) }} {{ r.unit }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </details>
+      {% else %}<p class="muted empty">这段时间没有刷新个人纪录。</p>{% endif %}
+    </div>
+  </details>
+</article>
+{% endif %}
+
+<article class="ai-box eval-ai" id="ai-eval">
+  <details class="eval-sec" data-eval-sec="ai" open>
+    <summary class="eval-sec-head">
+      <h2><span class="b-ic" aria-hidden="true">✨</span>AI 训练评估</h2>
+      <span class="eval-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+    </summary>
+    <div class="eval-sec-body">
+      <div class="eval-ai-bar">
+        {% if report %}
+        <div class="eval-ai-meta muted">
+          {{ report.period_start|md }} ~ {{ report.period_end|md }} · {{ report.created_at|mdt }} 生成 · {{ report.model }}
+          {% if reports|length > 1 %}
+          · 历史：{% for r in reports[:8] %}<a href="/exercise/evaluation?weeks={{ weeks }}&amp;report={{ r.id }}#ai-eval" {% if r.id == report.id %}aria-current="true"{% endif %}>{{ r.created_at|mdt }}</a>{% if not loop.last %}、{% endif %}{% endfor %}
+          {% endif %}
+        </div>
+        {% elif not llm_ready %}
+        <p class="muted eval-ai-hint">还没有配置 AI 模型。到 <a href="/settings#settings-llm">设置 → AI 模型</a> 填好后可以生成。上面的数字都由程序计算，不需要 AI。</p>
+        {% elif ev.has_data %}
+        <p class="muted eval-ai-hint">点「生成 AI 评估」，AI 会根据上面的数字解读进步和风险，并可能提出参数、阈值、动作属性或训练日的修改建议，都要你确认后才生效。</p>
+        {% endif %}
+        <form method="post" action="/exercise/evaluation/generate" class="inline-form" data-busy data-replace-history>
+          <input type="hidden" name="weeks" value="{{ weeks }}">
+          <button type="submit" class="small-button" {% if not llm_ready or not ev.has_data %}disabled{% endif %}>{{ '重新生成' if report else '生成 AI 评估' }}</button>
+        </form>
+      </div>
+      {% if report and not llm_ready %}<p class="muted">还没有配置 AI 模型。到 <a href="/settings#settings-llm">设置 → AI 模型</a> 填好后可以重新生成。</p>{% endif %}
+      <p class="muted small-note busy-note" hidden>正在生成，通常需要 20–60 秒……</p>
+      {% if report %}
+      {% if proposals %}
+      <section class="proposals">
+        <h3>修改建议 <small class="muted">点「采用」才会生效</small></h3>
+        {% for c in proposals %}
+        <div class="proposal {{ 'is-' ~ c.status }}{{ ' is-invalid' if c.error and c.status == 'pending' }}">
+          <div class="proposal-main">
+            <span class="tag">{{ c.kind_label }}</span> <strong>{{ c.title or c.target }}</strong>
+            {% if c.before or c.after %}
+            <div class="proposal-change"><span class="muted">{{ c.before or '—' }}</span> → <strong>{{ c.after }}</strong></div>
+            {% endif %}
+            <div class="muted proposal-reason">{{ c.reason }}</div>
+            {% if c.error and c.status == 'pending' %}<div class="proposal-error">不能直接采用：{{ c.error }}</div>{% endif %}
+          </div>
+          <div class="proposal-actions">
+            {% if c.status == 'applied' %}<span class="st st-progress">已采用</span>
+            {% elif c.status == 'dismissed' %}<span class="st st-few">已忽略</span>
+            {% else %}
+            {% if not c.error %}
+            <form method="post" action="/exercise/evaluation/{{ report.id }}/proposals/{{ c.index }}/apply" data-replace-history><input type="hidden" name="weeks" value="{{ weeks }}"><button type="submit" class="small-button">采用</button></form>
+            {% endif %}
+            <form method="post" action="/exercise/evaluation/{{ report.id }}/proposals/{{ c.index }}/dismiss" data-replace-history><input type="hidden" name="weeks" value="{{ weeks }}"><button type="submit" class="small-button secondary outline">忽略</button></form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      <div class="markdown">{{ report_html }}</div>
+      <p class="muted chart-note">由 AI 根据程序计算的数据生成，仅供参考；数字以本页为准。</p>
+      <div class="button-row ai-actions">
+        <form method="post" action="/exercise/evaluation/{{ report.id }}/delete"
+              data-confirm="删除后无法恢复。"
+              data-confirm-title="删除这次评估？" data-confirm-ok="删除" data-confirm-danger="1" data-replace-history>
+          <input type="hidden" name="weeks" value="{{ weeks }}">
+          <button type="submit" class="secondary outline small danger-outline">删除</button>
+        </form>
+        <a href="/ai/r/{{ report.id }}?filter=training">在 AI 总结页查看</a>
+      </div>
+      <details class="calc">
+        <summary>查看当时发给 AI 的数据</summary>
+        <pre class="ai-input">{{ report_input }}</pre>
+      </details>
+      {% endif %}
+    </div>
+  </details>
+</article>
+<script>
+  (function () {
+    var PREFIX = "fitlog:eval-sec:";
+    var restoring = true;
+    document.querySelectorAll("details.eval-sec[data-eval-sec]").forEach(function (d) {
+      var key = d.getAttribute("data-eval-sec");
+      try {
+        var saved = window.localStorage.getItem(PREFIX + key);
+        if (saved === "1") d.open = true;
+        else if (saved === "0") d.open = false;
+      } catch (e) { /* 无权限或禁用 localStorage 时用默认状态 */ }
+      d.addEventListener("toggle", function () {
+        if (restoring) return;
+        try { window.localStorage.setItem(PREFIX + key, d.open ? "1" : "0"); } catch (e) { /* 忽略 */ }
+      });
+    });
+    restoring = false;
+  })();
+  (function () {
+    var box = document.querySelector("[data-status-filter]");
+    var table = document.querySelector("[data-eval-movements-table]");
+    var bar = document.querySelector("[data-eval-filter-bar]");
+    if (!box || !table || !bar) return;
+    var pill = bar.querySelector("[data-eval-filter-pill]");
+    var labelEl = bar.querySelector("[data-eval-filter-label]");
+    var clearBtn = bar.querySelector("[data-eval-filter-clear]");
+    var buttons = Array.prototype.slice.call(box.querySelectorAll("button[data-filter-status]"));
+    var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr[data-status]"));
+    var active = "";
+
+    function applyFilter(status, label) {
+      active = (status && status === active) ? "" : (status || "");
+      buttons.forEach(function (b) {
+        var on = active && b.getAttribute("data-filter-status") === active;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.classList.toggle("is-active", Boolean(on));
+      });
+      rows.forEach(function (tr) {
+        tr.hidden = Boolean(active) && tr.getAttribute("data-status") !== active;
+      });
+      // 筛选时显示所有符合的动作，不受「默认 8 个」限制；清除筛选后恢复
+      var tbody = table.querySelector("tbody");
+      var moreBtn = document.querySelector("[data-eval-mov-more]");
+      if (tbody) tbody.classList.toggle("is-filtering", Boolean(active));
+      if (moreBtn) moreBtn.hidden = Boolean(active);
+      if (active) {
+        pill.className = "st st-" + active + " eval-filter-pill";
+        labelEl.textContent = label || active;
+        bar.hidden = false;
+        var sec = document.querySelector("details.eval-sec[data-eval-sec='movements']");
+        if (sec && !sec.open) sec.open = true;
+      } else {
+        bar.hidden = true;
+      }
+    }
+
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        applyFilter(b.getAttribute("data-filter-status"), b.getAttribute("data-filter-label"));
+      });
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener("click", function () { applyFilter("", ""); });
+    }
+  })();
+  (function () {
+    var table = document.querySelector("[data-eval-movements-table]");
+    if (!table) return;
+    var lastRow = table.querySelector("tbody tr.selected");
+    var pendingScroll = false;
+
+    table.addEventListener("click", function (evt) {
+      var tr = evt.target.closest && evt.target.closest("tbody tr.clickable");
+      if (!tr) return;
+      table.querySelectorAll("tbody tr.selected").forEach(function (r) { r.classList.remove("selected"); });
+      tr.classList.add("selected");
+      lastRow = tr;
+      if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) {
+        pendingScroll = true;
+      }
+    });
+
+    document.addEventListener("htmx:afterSettle", function (evt) {
+      if (!pendingScroll) return;
+      var chart = document.getElementById("e1rm-chart");
+      if (!chart) return;
+      var t = evt.detail && evt.detail.target;
+      if (t && t.id !== "e1rm-chart" && !chart.contains(t)) return;
+      pendingScroll = false;
+      chart.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    document.addEventListener("click", function (evt) {
+      var back = evt.target.closest && evt.target.closest("[data-eval-back-list]");
+      if (!back) return;
+      var target = (lastRow && lastRow.isConnected && !lastRow.hidden) ? lastRow : (table.querySelector("tbody tr.selected:not([hidden])") || table);
+      if (target && typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+  })();
+  window.addEventListener("submit", function (evt) {
+    if (evt.defaultPrevented) return;
+    var form = evt.target;
+    if (form && form.hasAttribute && form.hasAttribute("data-busy")) {
+      var note = document.querySelector(".busy-note");
+      if (note) note.hidden = false;
+      form.querySelectorAll("button").forEach(function (b) { b.disabled = true; b.setAttribute("aria-busy", "true"); });
+    }
+  });
+</script>
+{% endblock %}

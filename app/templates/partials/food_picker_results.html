@@ -1,0 +1,16 @@
+{% for f in foods %}
+<button type="button" class="pick" data-id="{{ f.id }}" data-label="{{ food_label(f) }}"
+        {% if f.portions %}data-portions='{{ f.portions|map("portion_dict")|list|tojson }}'{% endif %}>
+  <span>{% if f.favorite %}<span class="fav" title="收藏">★</span>{% endif %}{{ f.name }}
+    {% if f.state != 'na' %}<span class="tag">{{ state_labels[f.state] }}</span>{% endif %}
+    {% if f.source == 'ai' %}<span class="tag ai">AI 估算</span>{% endif %}
+    {% if f.source == 'recipe' %}<span class="tag recipe">菜谱</span>{% endif %}
+  </span>
+  <small>{{ f.kcal|num(0) }} kcal/100g</small>
+</button>
+{% else %}
+<p class="picker-empty">
+  {% if q %}食物库里没有「{{ q }}」。<a href="/foods/new?name={{ q|urlencode }}">新建这个食物</a>
+  {% else %}食物库还是空的。<a href="/foods/new">新建食物</a>{% endif %}
+</p>
+{% endfor %}

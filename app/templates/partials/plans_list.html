@@ -1,0 +1,43 @@
+<article id="plans-list" class="card plans-list-card"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
+  <div class="plans-sec-head">
+    <h2>我的计划</h2>
+    <span class="plans-meta">近 7 天</span>
+  </div>
+  {% if plan_items %}
+  <div class="plans-items">
+    {% for item in plan_items %}
+    {% set p = item.plan %}
+    <div class="plans-item">
+      <span class="plan-ic {{ 'ic-water' if p.kind == 'water' else 'ic-move' }}" aria-hidden="true">{{ p.emoji }}</span>
+      <div class="plans-item-mid">
+        <div class="plans-item-name">{{ p.name }}</div>
+        {#- 分隔点「·」跟在前一段后面（nowrap），换行时任何一行都不会以「·」开头 -#}
+        <div class="plans-meta">{% for seg in item.summary.split(' · ') %}<span class="plans-seg{{ ' is-long' if seg|length > 18 }}">{{ seg }}{% if not loop.last %} ·{% endif %}</span>{% if not loop.last %} {% endif %}{% endfor %}</div>
+        <div class="plans-dots7" aria-label="近 7 天完成情况">
+          {% for dot in item.dots %}
+          <i class="{{ dot.status if dot.status not in ('none', 'pending') else '' }}{{ ' today' if dot.is_today }}"
+             title="{{ dot.day.isoformat() }}"></i>
+          {% endfor %}
+          <em>{{ item.note }}</em>
+        </div>
+      </div>
+      <div class="plans-item-r">
+        <form hx-post="/plans/{{ p.id }}/remind" hx-trigger="change" hx-target="#plans-list" hx-swap="outerHTML">
+          <input type="hidden" name="_switch" value="1">
+          <label class="plans-bell">
+            <input type="checkbox" name="remind" value="1" role="switch"{% if p.remind %} checked{% endif %}
+                   aria-label="开启或关闭「{{ p.name }}」提醒">提醒
+          </label>
+        </form>
+        <a class="plans-edit-link" href="/plans/{{ p.id }}/edit">编辑 ›</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted plans-list-empty">还没有添加任何计划。</p>
+  {% endif %}
+  <div class="plans-add-wrap">
+    <a href="/plans/new">＋ 新建计划</a>
+  </div>
+</article>

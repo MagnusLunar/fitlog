@@ -1,0 +1,51 @@
+<article id="mx-week" class="card mx-week" data-prev-week="{{ week_card.prev_url }}"{% if week_card.next_url %} data-next-week="{{ week_card.next_url }}"{% endif %}>
+  <div class="mx-w-head">
+    <span>🔥 {{ week_card.title }}</span>
+    <span class="mx-sp"></span>
+    <div class="mx-w-nav">
+      <button type="button" class="mx-w-arrow"
+              hx-get="{{ week_card.prev_url }}" hx-target="#mx-week" hx-swap="outerHTML"
+              aria-label="上一周">‹</button>
+      <span class="mx-tag">{{ week_card.range_label }}</span>
+      {% if week_card.next_url %}
+      <button type="button" class="mx-w-arrow"
+              hx-get="{{ week_card.next_url }}" hx-target="#mx-week" hx-swap="outerHTML"
+              aria-label="下一周">›</button>
+      {% else %}
+      <button type="button" class="mx-w-arrow" disabled aria-disabled="true" aria-label="下一周">›</button>
+      {% endif %}
+    </div>
+  </div>
+  <div class="mx-w-main">
+    <div class="mx-w-left">
+      <div class="mx-w-val num">{{ week_card.totals.kcal|num(0) }}<span class="u">kcal</span></div>
+      <div class="mx-w-sub">
+        {% if week_card.totals.count %}{{ week_card.totals.active_days }} 天 · {{ week_card.totals.count }} 次{% if week_card.totals.minutes %} · {{ week_card.totals.minutes|dur(compact=true) }}{% endif %}
+        {% else %}{{ week_card.empty_text }}{% endif %}
+      </div>
+    </div>
+    <div class="mx-bars" role="img" aria-label="{{ week_card.title }}每天的运动消耗">
+      {% for b in week_card.bars %}
+      <div>
+        {% if b.future %}
+        <i class="is-future"></i>
+        {% else %}
+        <i class="{{ 'is-today' if b.today and b.kcal else ('is-on' if b.kcal else '') }}" style="height: {{ [(b.height * 0.46)|round|int, 8]|max if b.kcal else 4 }}px" title="{{ b.label }}：{{ b.kcal|num(0) }} kcal"></i>
+        {% endif %}
+        <span class="{{ 'is-t' if b.today }}">{{ '今' if b.today else b.label[1:] }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% if week_card.totals.count %}
+  <div class="mx-mix" style="--mix-cols: {{ week_card.totals.shares|length }}">
+    {% for s in week_card.totals.shares %}
+    <div class="mx-mix-it mx-sh-{{ s.key }}">
+      <div class="mx-mix-lab"><i></i>{{ s.label }}</div>
+      <div class="mx-mix-val num">{{ s.kcal|num(0) }}<span>kcal</span></div>
+      <div class="mx-mix-bar"><i style="width: {{ s.percent|round(1) }}%"></i></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</article>

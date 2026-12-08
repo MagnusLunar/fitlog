@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import mob_top %}
+{% block title %}更多 · {{ app_name }}{% endblock %}
+{% block content %}
+{% macro more_row(href, label, tone, dot=false) -%}
+<a class="m-more-row" href="{{ href }}">
+  <span class="m-more-ic {{ tone }}" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="{{ nav_icons[href] }}"></path></svg>
+  </span>
+  <span class="m-more-label">{{ label }}</span>
+  {% if dot %}<span class="sd-dot" role="img" aria-label="很久没备份了"></span>{% endif %}
+  <span class="m-more-chev" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+  </span>
+</a>
+{%- endmacro %}
+
+{{ mob_top('更多') }}
+<div class="m-more-page">
+  <div class="m-more-head">
+    <div class="kicker">{{ app_name }}</div>
+    <h1>更多</h1>
+  </div>
+
+  <section class="m-more-sec">
+    <h2 class="m-more-sec-title">身体与习惯</h2>
+    <div class="m-more-card">
+      {{ more_row('/weight', '体重与围度', 'food') }}
+      {{ more_row('/plans', '计划', 'move') }}
+    </div>
+  </section>
+
+  <section class="m-more-sec">
+    <h2 class="m-more-sec-title">资料库</h2>
+    <div class="m-more-card">
+      {{ more_row('/foods', '食物库', 'food') }}
+      {{ more_row('/movements', '动作库', 'move') }}
+    </div>
+  </section>
+
+  <section class="m-more-sec">
+    <h2 class="m-more-sec-title">回顾与分析</h2>
+    <div class="m-more-card">
+      {{ more_row('/reports', '周期回顾', 'move') }}
+      {{ more_row('/balance', '能量平衡', 'move') }}
+      {{ more_row('/ai', 'AI 总结', 'move') }}
+    </div>
+  </section>
+
+  <section class="m-more-sec">
+    <h2 class="m-more-sec-title">应用</h2>
+    <div class="m-more-card">
+      {{ more_row('/settings', '设置', 'neutral', dot=(backup_overdue is not none)) }}
+    </div>
+  </section>
+
+  {% if not app_mode %}
+  <form method="post" action="/logout" class="m-more-logout">
+    <button type="submit" class="secondary outline">退出登录</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

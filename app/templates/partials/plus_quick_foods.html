@@ -1,0 +1,20 @@
+{% if items %}
+<div class="plus-fgrid">
+  {% for item in items %}
+  <button type="button" class="plus-fcard" data-recent-add="{{ item.food_id }}">
+    <span class="plus-fcard-t">
+      <span class="plus-fcard-nm">{{ item.name }}</span>
+      <span class="plus-fcard-sub">{{ item.grams|num }} g · <span class="plus-fcard-kc num">{{ item.kcal|num(0) }}<span class="u">kcal</span></span></span>
+    </span>
+    <span class="plus-fcard-add" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></span>
+  </button>
+  {% endfor %}
+</div>
+{% if kind == 'favorite' and has_more %}
+<a class="plus-more-link" href="/foods?favorite=1" data-plus-nav>全部收藏 ›</a>
+{% endif %}
+{% elif kind == 'favorite' %}
+<p class="plus-empty">还没有收藏 · 在食物库点 ☆ 收藏常吃的食物</p>
+{% else %}
+<p class="plus-empty">近 30 天还没有饮食记录</p>
+{% endif %}

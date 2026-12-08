@@ -1,0 +1,7 @@
+{#- 「上次某某训练用时 xx 分钟」，一键填入总时长。导入训练日时用 oob 更新 -#}
+<p id="duration-hint" class="duration-hint"{% if not last_duration %} hidden{% endif %}{% if oob %} hx-swap-oob="true"{% endif %}>
+  {%- if last_duration -%}
+  上次「{{ last_duration.name }}」（{{ last_duration.local_date|md }}）用时 <strong>{{ last_duration.duration_min|dur }}</strong>
+  <button type="button" class="chip" data-fill-name="duration" data-fill-value="{{ last_duration.duration_min|num(0) }}">填入 {{ last_duration.duration_min|num(0) }} 分钟</button>
+  {%- endif -%}
+</p>

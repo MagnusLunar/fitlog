@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% set folder = ("reports", kind) %}
+{% from "partials/macros.html" import info_btn, mob_top %}
+{% block body_class %} page-reports{% endblock %}
+{% block title %}{{ kinds[kind] }} {{ start.isoformat() }} · {{ app_name }}{% endblock %}
+{% block head %}
+<script src="/static/vendor/chart.umd.min.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/charts.js?v={{ asset_v }}" defer></script>
+{% endblock %}
+
+{% macro signed(value, digits=0, unit='') -%}
+{%- if value is none -%}—{%- else -%}{{ '+' if value > 0 else ('−' if value < 0 else '') }}{{ value|abs|num(digits) }}{{ unit }}{%- endif -%}
+{%- endmacro %}
+{% macro val(value, digits=0, unit='') -%}
+{%- if value is none -%}—{%- else -%}{{ value|num(digits) }}{{ unit }}{%- endif -%}
+{%- endmacro %}
+{# 对比表的一行：本期、上期、差值（两边都有数才算差值） #}
+{% macro row(label, now, before, digits=0, unit='', extra_now='', extra_before='') -%}
+<tr>
+  <th scope="row">{{ label }}</th>
+  <td class="num">{{ val(now, digits, unit) }}{{ extra_now }}</td>
+  <td class="num muted">{{ val(before, digits, unit) }}{{ extra_before }}</td>
+  <td class="num">{% if now is not none and before is not none %}<span class="r-delta">{{ signed(now - before, digits, unit) }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+</tr>
+{%- endmacro %}
+
+{% block mobile_top %}{{ mob_top('回顾') }}{% endblock %}
+{% block content %}
+<div class="page-head report-head">
+  <div class="report-head-title">
+    <div class="kicker">周期回顾{% if is_current %} · 本{{ period_name }}{% endif %}</div>
+    <h1><span class="r-kind">{{ kinds[kind] }}</span> <small class="muted r-desk-only">{{ start|md }} ~ {{ end|md }}</small><small class="muted r-mob-only">{{ start|md }}–{{ end|md }}</small></h1>
+  </div>
+  <nav class="page-actions report-nav" aria-label="选择周期">
+    {% if not is_current %}<a class="today-link" href="/reports?kind={{ kind }}&amp;date={{ today.isoformat() }}">查看本{{ period_name }}</a>{% endif %}
+    <div class="report-nav-step">
+      <a role="button" class="secondary outline small" href="/reports?kind={{ kind }}&amp;date={{ prev_start.isoformat() }}" aria-label="上一个周期">‹</a>
+      <label class="visually-hidden" for="report-date">选择周期内的任意一天</label>
+      <input type="date" id="report-date" class="day-input" value="{{ start.isoformat() }}" max="{{ today.isoformat() }}"
+             data-goto="/reports?kind={{ kind }}&amp;date=" data-short-date>
+      {% if next_start %}
+      <a role="button" class="secondary outline small" href="/reports?kind={{ kind }}&amp;date={{ next_start.isoformat() }}" aria-label="下一个周期">›</a>
+      {% else %}
+      <span role="button" class="secondary outline small" aria-disabled="true">›</span>
+      {% endif %}
+    </div>
+  </nav>
+</div>
+
+{% if looked_back %}
+<p class="notice info">本{{ period_name }}才刚开始，先显示上一个完整的{{ period_name }}。</p>
+{% endif %}
+{% if in_progress %}
+<p class="notice info">这个周期还没有结束，以下数据统计到今天（{{ today|md }}）。</p>
+{% endif %}
+{% if basis.missing %}
+<p class="notice warn">还缺少{{ basis.missing|join('、') }}，总消耗和能量平衡暂时算不出来。<a href="/settings#settings-profile">去填写</a></p>
+{% endif %}
+
+{# ---------- 达标天数 ---------- #}
+{% if adherence %}
+<div class="stat-row adherence-row">
+  {% for a in adherence %}
+  {% set ad_icons = {'kcal': '🔥', 'protein': '🥩', 'water': '💧', 'sodium': '🧂'} %}
+  <div class="stat ad-{{ a.key }}">
+    <div class="stat-label"><span class="b-ic" aria-hidden="true">{{ ad_icons.get(a.key, '✅') }}</span>{{ a.label }}达标</div>
+    {% if a.total %}
+    <div class="stat-value">{{ a.met }} <small>/ {{ a.total }} 天</small></div>
+    <div class="meter"><span style="width: {{ a.percent|round(1) }}%"></span></div>
+    {% else %}
+    <div class="stat-value muted">—</div>
+    <div class="muted stat-empty-note">没有可判断的日子</div>
+    {% endif %}
+    {{ info_btn('ad-tip-' ~ a.key, a.label ~ '达标说明') }}
+    <div id="ad-tip-{{ a.key }}" class="muted stat-sub info-tip-panel mob-collapsible" data-info-panel>{{ a.rule }} · 只看{{ a.note }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="notice info">还没有设定目标，无法统计达标天数。<a href="/settings#settings-goals">去设定</a></p>
+{% endif %}
+
+<div class="review-grid">
+  {# ---------- 本期对上期 ---------- #}
+  <article class="card r-compare">
+    <h2><span class="b-ic" aria-hidden="true">📊</span>本期对上期 <small class="muted r-mob-only">{{ '上期同期' if same_days else '上期' }} {{ prev_start|md }} ~ {{ cmp_end|md }}</small></h2>
+    <div class="table-wrap">
+      <table class="data-table summary-table r-compare-table">
+        <thead>
+          <tr><th></th><th class="num">本期</th><th class="num">{{ '上期同期' if same_days else '上期' }} <small class="muted">{{ prev_start|md }} ~ {{ cmp_end|md }}</small></th><th class="num">变化</th></tr>
+        </thead>
+        <tbody>
+          {{ row('平均摄入', period.avg_intake_kcal, previous.avg_intake_kcal, 0, ' kcal') }}
+          {{ row('平均蛋白质', period.avg_protein_g, previous.avg_protein_g, 0, ' g') }}
+          {{ row('平均脂肪', period.avg_fat_g, previous.avg_fat_g, 0, ' g') }}
+          {{ row('平均碳水', period.avg_carbs_g, previous.avg_carbs_g, 0, ' g') }}
+          <tr>
+            <th scope="row">完整记录天数</th>
+            <td class="num">{% if period.days %}{{ period.complete_days }} 天 / {{ period.days }}{% else %}—{% endif %}{% if period.in_progress_day %}{{ info_btn('r-inprog-tip', '完整记录天数说明') }}<small class="muted sub-note r-desk-only">今天进行中，不计入</small>{% endif %}</td>
+            <td class="num muted">{% if previous.days %}{{ previous.complete_days }} 天 / {{ previous.days }}{% else %}—{% endif %}</td>
+            <td class="num">{% if period.days and previous.days %}<span class="r-delta">{{ signed(period.complete_days - previous.complete_days, 0, ' 天') }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          </tr>
+          {{ row('平均能量差', period.avg_balance, previous.avg_balance, 0, ' kcal') }}
+          {{ row('运动次数', period.exercise_count, previous.exercise_count, 0, ' 次') }}
+          <tr>
+            <th scope="row">运动时长</th>
+            {#- 对比表里的时长是窄格子里的大数字：用紧凑写法（1h30 / 30min），差值带正负号 -#}
+            <td class="num">{% if minutes %}{{ minutes|dur(compact=true) }}{% else %}—{% endif %}</td>
+            <td class="num muted">{% if previous_minutes %}{{ previous_minutes|dur(compact=true) }}{% else %}—{% endif %}</td>
+            <td class="num">{% if minutes or previous_minutes %}<span class="r-delta">{{ (minutes - previous_minutes)|dur(compact=true, signed=true) }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          </tr>
+          {{ row('运动消耗（估算）', period.exercise_kcal_total, previous.exercise_kcal_total, 0, ' kcal') }}
+          {{ row('总训练量', period.training_volume_kg or none, previous.training_volume_kg or none, 0, ' kg') }}
+        </tbody>
+      </table>
+    </div>
+    {% if period.in_progress_day %}
+    <p id="r-inprog-tip" class="muted info-tip-panel mob-collapsible r-mob-only" data-info-panel>完整记录天数：今天进行中，不计入。</p>
+    {% endif %}
+  </article>
+
+  {# ---------- 体重与围度变化 ---------- #}
+  <div class="review-side">
+  <article class="card r-body">
+    <h2><span class="b-ic" aria-hidden="true">⚖️</span>体重与围度变化{% if weight_change or girth_changes %}{{ info_btn('r-body-tip', '体重与围度变化说明') }}{% endif %}</h2>
+    {% if weight_change or girth_changes %}
+    <div class="table-wrap">
+      <table class="data-table summary-table r-body-table">
+        <thead><tr><th></th><th class="num"><span class="r-desk-only">本期前最近一次</span><span class="r-mob-only">起点</span></th><th class="num"><span class="r-desk-only">本期最后一次</span><span class="r-mob-only">终点</span></th><th class="num">变化</th></tr></thead>
+        <tbody>
+          {% for c in ([weight_change] if weight_change else []) + girth_changes %}
+          <tr>
+            <th scope="row">{{ c.label }}</th>
+            <td class="num muted">{% if c.start_value is not none %}{{ c.start_value|num }} {{ c.unit }} <small>{{ c.start_date|md }}</small>{% else %}<span class="r-desk-only">没有更早的记录</span><span class="r-mob-only">—</span>{% endif %}</td>
+            <td class="num">{{ c.end_value|num }} {{ c.unit }} <small class="muted">{{ c.end_date|md }}</small></td>
+            <td class="num"><span class="r-delta">{{ signed(c.change, 1, ' ' ~ c.unit) }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p id="r-body-tip" class="muted chart-note info-tip-panel mob-collapsible" data-info-panel>变化 = 本期最后一次测量 − 本期开始前最近的一次。只列出本期量过的项目。</p>
+    {% else %}
+    <p class="muted empty">本期没有称重，也没有量围度。<a href="/weight">去记录</a></p>
+    {% endif %}
+    <p class="ai-link">
+      <a href="/ai?kind={{ kind }}&amp;start={{ start.isoformat() }}">为这一期生成或查看 AI 总结 →</a>
+    </p>
+    <details class="r-notes" data-mob-collapse open>
+      <summary class="r-notes-head">计算说明</summary>
+      <ul>
+        {% if same_days %}<li>本{{ period_name }}还没结束，上期也只取前 {{ previous.days }} 天来比，整期的对比等本{{ period_name }}结束后再看。</li>{% endif %}
+        <li>平均摄入、营养素和能量差只统计完整记录日（当天摄入 ≥ {{ goals.complete_day_min_kcal|num(0) }} kcal）。能量差为负是缺口。</li>
+        {% if period.protein_per_kg %}<li>本期蛋白质约 <strong>{{ period.protein_per_kg|num(2) }} g/kg</strong>。</li>{% endif %}
+        <li>实测反推的总消耗：{% if adaptive.tdee is not none %}<strong>{{ adaptive.tdee|num(0) }} kcal/天</strong>（最近 {{ adaptive.window_days }} 天，{{ adaptive.intake_days }} 天完整饮食记录、{{ adaptive.weight_days }} 次体重）{% else %}数据不足，{{ adaptive.reason }}{% endif %}</li>
+      </ul>
+    </details>
+  </article>
+  {% if progress %}{% include "partials/review_plan.html" %}{% endif %}
+  </div>
+</div>
+
+{# ---------- 图 ---------- #}
+<div class="chart-grid">
+  {% for key, title, note, chart, wide in charts %}
+  {% set switchable = key == 'exercise' and chart and exercise_weeks %}
+  {% set tone = 'move' if key == 'exercise' else ('food' if key in ('weight', 'compare', 'balance') else '') %}
+  {% set icon = {'weight': '⚖️', 'compare': '🍽️', 'macros': '🥗', 'balance': '🔋', 'exercise': '🔥'}[key] %}
+  <article class="viz-root chart-card card{{ ' span-2' if wide }}{{ ' tone-' ~ tone if tone }}{{ ' is-empty' if not chart }}">
+    {% if switchable %}
+    <div class="chart-head">
+      <h2><span class="b-ic" aria-hidden="true">{{ icon }}</span>{{ title }}{% if chart %}{{ info_btn('r-chart-tip-' ~ key, title ~ '说明') }}{% endif %}</h2>
+      <div class="seg-switch" role="tablist" aria-label="按天或按周">
+        <button type="button" role="tab" data-chart-view="day" aria-selected="true">每天</button>
+        <button type="button" role="tab" data-chart-view="week" aria-selected="false">每周</button>
+      </div>
+    </div>
+    {% else %}
+    <h2><span class="b-ic" aria-hidden="true">{{ icon }}</span>{{ title }}{% if chart %}{{ info_btn('r-chart-tip-' ~ key, title ~ '说明') }}{% endif %}</h2>
+    {% endif %}
+    {% if chart %}
+    <p class="muted chart-sub{{ ' has-macro-share' if (key == 'macros' and period.complete_days) }}">
+      <span id="r-chart-tip-{{ key }}" class="r-chart-note info-tip-panel mob-collapsible" data-info-panel>{{ note }}。</span>
+      {% if key == 'macros' and period.complete_days %}
+      <span class="r-macro-share"><span class="r-desk-only">本期平均供能占比：</span><span class="r-ms-item"><span class="swatch s1"></span>蛋白质 {{ period.macro_share.protein|num(0) }}%</span><span class="r-ms-sep"> · </span><span class="r-ms-item"><span class="swatch s2"></span>脂肪 {{ period.macro_share.fat|num(0) }}%</span><span class="r-ms-sep"> · </span><span class="r-ms-item"><span class="swatch s3"></span>碳水 {{ period.macro_share.carbs|num(0) }}%</span></span>
+      {% endif %}
+    </p>
+    <div class="chart-box{{ ' short' if wide }}"{% if switchable %} data-chart-pane="day"{% endif %}>
+      <canvas data-chart="chart-{{ key }}" role="img" aria-label="{{ title }}：{{ note }}。具体数值见下方「每日数据」表格。"></canvas>
+    </div>
+    <script type="application/json" id="chart-{{ key }}">{{ chart|tojson }}</script>
+    {% if switchable %}
+    <div class="chart-box short" data-chart-pane="week" hidden>
+      <canvas data-chart="chart-exercise-weeks" role="img" aria-label="本月每一周的运动消耗合计，跨月的周只算本月里的日子。"></canvas>
+    </div>
+    <script type="application/json" id="chart-exercise-weeks">{{ exercise_weeks|tojson }}</script>
+    <p class="muted chart-note" data-chart-pane="week" hidden>每周从周一到周日；月初、月末跨月的周只算本月里的日子，各周加起来等于本月合计。</p>
+    {% endif %}
+    {% else %}
+    <p class="muted empty"><span class="r-desk-only">这个周期没有可显示的数据。</span><span class="r-mob-only">暂无数据</span></p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+
+<article class="card r-daily-card">
+  <h2><span class="b-ic" aria-hidden="true">📅</span>每日数据</h2>
+  <div class="table-wrap r-daily-desk">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>日期</th><th class="num">摄入 (kcal)</th><th class="num">蛋白 (g)</th><th class="num">脂肪 (g)</th><th class="num">碳水 (g)</th>
+          <th class="num">运动 (kcal)</th><th class="num">总消耗 (kcal)</th><th class="num">能量差 (kcal)</th><th class="num">体重 (kg)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in days %}
+        <tr>
+          <td><a href="/diary?date={{ d.day.isoformat() }}">{{ d.day|md }}</a> <small class="muted">{{ d.day|weekday }}</small></td>
+          {% if d.intake %}
+          <td class="num">{{ d.intake.kcal|num(0) }}{% if not d.complete and not d.in_progress %} <small class="muted">不完整</small>{% endif %}</td>
+          <td class="num">{{ d.intake.protein|num(0) }}</td><td class="num">{{ d.intake.fat|num(0) }}</td><td class="num">{{ d.intake.carbs|num(0) }}</td>
+          {% else %}
+          <td class="num muted" colspan="4">未记录</td>
+          {% endif %}
+          <td class="num">{{ d.exercise_kcal|num(0) if d.exercise_kcal else '—' }}</td>
+          <td class="num">{{ val(d.tdee) }}</td>
+          <td class="num">{% if d.in_progress %}<span class="muted">进行中</span>{% elif d.complete %}{{ signed(d.balance) }}{% else %}—{% endif %}</td>
+          <td class="num">{{ val(d.weight, 1) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <ul class="r-daily-list" data-expand-box="r-daily">
+    {% for d in days|reverse %}
+    <li class="r-daily-item{{ ' is-extra' if loop.index > 7 }}">
+      <div class="r-d-top">
+        <a class="r-d-day" href="/diary?date={{ d.day.isoformat() }}">{{ d.day|md }} <small>{{ d.day|weekday }}</small></a>
+        <span class="r-d-intake num">{% if d.intake %}<strong>{{ d.intake.kcal|num(0) }}</strong><small> kcal</small>{% if not d.complete and not d.in_progress %}<span class="r-d-inc">不完整</span>{% endif %}{% else %}<span class="muted">无记录</span>{% endif %}</span>
+        <span class="r-d-bal num">{% if d.in_progress %}<span class="muted">进行中</span>{% elif d.complete %}{{ signed(d.balance) }}{% else %}<span class="muted">—</span>{% endif %}</span>
+        <span class="r-d-wt num">{% if d.weight is not none %}{{ d.weight|num(1) }}<small> kg</small>{% else %}<span class="muted">—</span>{% endif %}</span>
+      </div>
+      <div class="r-d-sub muted num">
+        {% if d.intake %}蛋白 {{ d.intake.protein|num(0) }} / 脂肪 {{ d.intake.fat|num(0) }} / 碳水 {{ d.intake.carbs|num(0) }} g{% else %}无饮食记录{% endif %} · 运动 {{ d.exercise_kcal|num(0) if d.exercise_kcal else '—' }} kcal · 总消耗 {{ val(d.tdee) }} kcal
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if days|length > 7 %}
+  <button type="button" class="mob-more-btn r-daily-more" data-expand-btn="r-daily"
+          data-label-closed="展开全部（{{ days|length }} 天）" data-label-open="收起"
+          aria-expanded="false">展开全部（{{ days|length }} 天）</button>
+  {% endif %}
+</article>
+{% endblock %}

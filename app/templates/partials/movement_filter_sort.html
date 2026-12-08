@@ -1,0 +1,7 @@
+{#- 筛选表单里的排序字段：表格局部刷新时用 oob 一起更新，换筛选条件时保留当前排序 -#}
+<span id="movement-filter-sort"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {%- if mq.sort != 'use' %}
+  <input type="hidden" name="sort" value="{{ mq.sort }}">
+  <input type="hidden" name="dir" value="{{ 'desc' if mq.desc else 'asc' }}">
+  {%- endif %}
+</span>

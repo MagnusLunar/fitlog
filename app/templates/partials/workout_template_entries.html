@@ -1,0 +1,7 @@
+{#- 选训练日后追加到 #workout-entries 的动作块；名称和提示由 workout.js / oob 更新 -#}
+{% for d in drafts %}{% include "partials/workout_entry.html" %}{% endfor %}
+{%- if not restore %}
+<span hidden data-workout-name="{{ workout_name }}" data-template-toast="{{ template_notice }}"></span>
+<p id="template-notice" class="notice ok template-notice" hx-swap-oob="true">{{ template_notice }}</p>
+{% with oob = true %}{% include "partials/workout_duration_hint.html" %}{% endwith %}
+{%- endif %}

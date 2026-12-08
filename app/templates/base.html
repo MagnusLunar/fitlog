@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+{% set nav_on = show_nav is not defined or show_nav %}
+{% set path = request.url.path %}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.svg?v={{ asset_v }}" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/vendor/pico.min.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/theme.css?v={{ asset_v }}">
+  <script src="/static/vendor/htmx.min.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/app.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/datepicker.js?v={{ asset_v }}" defer></script>
+  {% if nav_on %}<script src="/static/js/plans-notify.js?v={{ asset_v }}" defer></script>{% endif %}
+  {% block head %}{% endblock %}
+</head>
+{% macro icon(d) -%}
+<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d }}"></path></svg>
+{%- endmacro %}
+<body class="{{ 'has-nav' if nav_on else 'no-nav' }} shell-{{ shell_for(path) }}{% block body_class %}{% endblock %}" data-today="{{ current_today().isoformat() }}" data-day-start="{{ day_start_hour() }}"{% if nav_on %} data-llm-ready="{{ '1' if (llm_ready if llm_ready is defined else is_llm_ready()) else '0' }}"{% endif %}>
+  {% if nav_on %}
+  <header class="sidebar">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 108 108" width="38" height="38" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#E98A4F"/><path d="M54 27C58.5 39.5 72 46 72 62A18 18 0 0 1 36 62C36 54.5 39.5 49.5 44 46C45 52 47.5 55 51 56.5C49 46.5 49 37 54 27Z M54 55C57.5 60.5 62.5 63 62.5 69A8.5 8.5 0 0 1 45.5 69C45.5 63.5 50.5 60.5 54 55Z" fill="#FFFFFF" fill-rule="evenodd"/></svg>
+      </span>
+      <span class="brand-name">{{ app_name }}</span>
+    </a>
+    <nav class="sidenav" aria-label="主导航">
+      {% for href, label in nav_items %}
+      <a href="{{ href }}" {% if nav_active(path, href) %}aria-current="page"{% endif %}>{{ icon(nav_icons[href]) }}<span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+    {% if not app_mode %}
+    <form method="post" action="/logout" class="logout-form">
+      <button type="submit" class="link-button">退出登录</button>
+    </form>
+    {% endif %}
+  </header>
+  {% endif %}
+
+  <main class="container">
+    {% block mobile_top %}{% endblock %}
+    {#- 文件夹标签页：子模板在块外 {% set folder = ("分组", "标签键") %} -#}
+    {% if folder is defined and folder %}
+    <nav class="folder-tabs" aria-label="分页"{% if folder[0] == 'settings' %} data-local-tabs{% endif %}>
+      {% for key, href, label in folder_tabs[folder[0]] %}
+      {% if not (app_mode and folder[0] == 'settings' and key == 'password') %}
+      {% set short = folder_tab_short.get(key) if folder[0] in ('settings', 'reports') else none %}
+      <a class="folder-tab" href="{{ href }}"{% if key == folder[1] %} aria-current="page"{% endif %}>{% if short and short != label %}<span class="ft-full">{{ label }}</span><span class="ft-short" aria-hidden="true">{{ short }}</span>{% else %}{{ label }}{% endif %}</a>
+      {% endif %}
+      {% endfor %}
+    </nav>
+    <div class="folder-panel">
+      {% block content %}{% endblock %}
+    </div>
+    {% else %}
+    {{ self.content() }}
+    {% endif %}
+  </main>
+
+  {% if nav_on %}
+  {% set dm_key, dm_label = current_default_meal() %}
+  {% set qw_ml = quick_water_ml() %}
+  <div id="plus-scrim" class="plus-scrim" hidden></div>
+  <div id="plus-sheet" class="plus-sheet" role="dialog" aria-modal="true" aria-label="快速记录" hidden>
+    <div class="plus-grab" aria-hidden="true"></div>
+    <div class="plus-ctx-bar" data-plus-ctx-bar hidden>
+      <span class="plus-ctx-tag" data-plus-ctx-label></span>
+      <button type="button" class="plus-ctx-today" data-plus-reset-today>改成今天</button>
+    </div>
+    <div class="plus-acts">
+      <a class="plus-act" href="/diary?add={{ dm_key }}" data-plus-nav data-plus-kind="diary" data-default-meal="{{ dm_key }}">
+        <span class="plus-act-c is-food">{{ icon(nav_icons['/diary']) }}</span>
+        <span>饮食</span>
+        <small class="plus-meal-hint">→ {{ dm_label }}</small>
+      </a>
+      <a class="plus-act" href="/exercise?quick=1" data-plus-nav data-plus-kind="exercise">
+        <span class="plus-act-c is-move">{{ icon(nav_icons['/exercise']) }}</span>
+        <span>运动</span>
+      </a>
+      <a class="plus-act" href="/weight?focus=weight" data-plus-nav data-plus-kind="weight">
+        <span class="plus-act-c is-weight">{{ icon(nav_icons['/weight']) }}</span>
+        <span>体重</span>
+      </a>
+      <button type="button" class="plus-act" data-plus-water="{{ qw_ml }}" aria-label="喝水 {{ qw_ml }} 毫升，长按改量">
+        <span class="plus-act-c is-water"><svg class="icon" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5s6 6.5 6 10.5a6 6 0 0 1-12 0c0-4 6-10.5 6-10.5z"></path></svg></span>
+        <span data-plus-water-label>+{{ qw_ml }}ml</span>
+      </button>
+    </div>
+    {#- 长按「+N ml」就地出现的输入框（任务 055）：记一次并把这个量设为新的默认量 -#}
+    <div class="plus-water-edit" data-plus-water-edit hidden>
+      <div class="plus-water-row">
+        <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done"
+               class="plus-water-input" data-plus-water-input aria-label="喝水量（毫升）">
+        <span class="plus-water-unit">ml</span>
+        <button type="button" class="plus-water-go" data-plus-water-submit>记一次</button>
+        <button type="button" class="plus-water-x" data-plus-water-cancel aria-label="收起">×</button>
+      </div>
+      <p class="plus-water-err" data-plus-water-err role="alert" hidden></p>
+      <p class="plus-water-tip">记一次，并把它设为新的快捷量</p>
+    </div>
+    <div class="plus-seg" role="tablist" aria-label="快捷食物分类">
+      <button type="button" class="plus-seg-btn is-on" role="tab" aria-selected="true"
+              data-plus-tab="frequent"
+              hx-get="/diary/quick-foods?kind=frequent"
+              hx-target="#plus-quick-list"
+              hx-swap="innerHTML">
+        <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 1.8"></path></svg>
+        <span>常用</span>
+      </button>
+      <button type="button" class="plus-seg-btn" role="tab" aria-selected="false"
+              data-plus-tab="favorite"
+              hx-get="/diary/quick-foods?kind=favorite"
+              hx-target="#plus-quick-list"
+              hx-swap="innerHTML">
+        <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg>
+        <span>收藏</span>
+      </button>
+    </div>
+    <div id="plus-quick-list" class="plus-quick-list" role="tabpanel"></div>
+  </div>
+  <div id="plus-qty-scrim" class="plus-qty-scrim" hidden></div>
+  <div id="plus-qty-sheet" class="plus-qty-sheet" role="dialog" aria-modal="true" aria-label="填写克数" hidden></div>
+
+  <nav class="tabbar" aria-label="底部导航">
+    <a href="/" {% if mobile_nav_active(path, '/') %}aria-current="page"{% endif %}>{{ icon(nav_icons['/']) }}<span>首页</span></a>
+    <a href="/diary" {% if mobile_nav_active(path, '/diary') %}aria-current="page"{% endif %}>{{ icon(nav_icons['/diary']) }}<span>饮食</span></a>
+    <button type="button" class="tabbar-plus-btn" data-plus-toggle aria-label="快速记录" aria-expanded="false" aria-controls="plus-sheet">
+      <span class="tabbar-plus" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></span>
+    </button>
+    <a href="/exercise" {% if mobile_nav_active(path, '/exercise') %}aria-current="page"{% endif %}>{{ icon(nav_icons['/exercise']) }}<span>运动</span></a>
+    <a href="/more" {% if mobile_nav_active(path, '/more') %}aria-current="page"{% endif %}>{{ icon(nav_icons['/more']) }}<span>更多</span></a>
+  </nav>
+  <input id="label-scan-file" type="file" accept="image/*" hidden>
+  <dialog id="label-tip-dialog" class="label-tip-modal" aria-labelledby="label-tip-title">
+    <div class="label-tip-inner">
+      <h3 id="label-tip-title" data-label-tip-title>拍营养成分表</h3>
+      <p class="label-tip-msg" data-label-tip-msg>拍标签需要支持识图的 AI 模型（例如 DeepSeek 等多模态模型），在 设置 → AI 里配置。</p>
+      <div class="label-tip-acts">
+        <button type="button" class="secondary outline" data-label-tip-cancel>取消</button>
+        <a href="/settings#settings-llm" role="button" data-label-tip-settings hidden>去设置</a>
+        <button type="button" data-label-tip-ok>知道了</button>
+      </div>
+    </div>
+  </dialog>
+  <div id="label-scan-busy" class="label-scan-busy" role="status" aria-live="polite" hidden>
+    <div class="label-scan-busy-card">
+      <span class="label-scan-spinner" aria-hidden="true"></span>
+      <span>识别中…</span>
+    </div>
+  </div>
+  {% endif %}
+
+  <dialog id="app-confirm-dialog" class="aconf-dialog" aria-labelledby="aconf-title" aria-describedby="aconf-msg">
+    <div class="aconf-inner">
+      <div class="aconf-grab" data-aconf-drag aria-hidden="true"></div>
+      <div class="aconf-ic" data-aconf-ic aria-hidden="true"></div>
+      <h3 id="aconf-title" class="aconf-title" data-aconf-title>确定吗？</h3>
+      <p id="aconf-msg" class="aconf-msg" data-aconf-msg></p>
+      <div class="aconf-acts">
+        <button type="button" class="aconf-btn aconf-ok" data-aconf-ok>确定</button>
+        <button type="button" class="aconf-btn aconf-extra" data-aconf-extra hidden></button>
+        <button type="button" class="aconf-btn aconf-cancel" data-aconf-cancel>取消</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="alert" hidden></div>
+</body>
+</html>

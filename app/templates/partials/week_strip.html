@@ -1,0 +1,38 @@
+{# 一周日期条（参考 MacroFactor / MyFitnessPal / Apple 健身）：每天一个摄入完成度小圆环。
+   超支 >110% 时外圈保持满圈，里面画一个正红同心小圈表示超出幅度（200% 及以上画满）。 #}
+{% macro week_strip_nav(week_strip, selected, today, prev_week, next_week, base_url="/", extra_query="", limit_max=true) %}
+<nav class="week-strip" aria-label="选择日期">
+  <a class="week-arrow" href="{{ base_url }}?date={{ prev_week.isoformat() }}{{ extra_query }}" aria-label="上一周">‹</a>
+  <div class="week-days">
+    {% for w in week_strip %}
+    {% set label = '今天' if w.today else '周' ~ ('一二三四五六日'[w.day.weekday()]) %}
+    {% set tip -%}
+      {{ w.day.isoformat() }}：{% if w.kcal is none %}没有饮食记录{% else %}摄入 {{ w.kcal|num(0) }} kcal{% if w.percent is not none %}（目标的 {{ w.percent|num(0) }}%）{% if w.status == 'over' and w.over_kcal is not none %} · 超出 {{ w.over_kcal|num(0) }} kcal{% endif %}{% endif %}{% endif %}
+    {%- endset %}
+    {% if w.future %}
+    <span class="week-day future" aria-disabled="true">
+    {% else %}
+    <a class="week-day{{ ' selected' if w.selected }}{{ ' is-today' if w.today }}"
+       href="{{ base_url }}{% if not w.today %}?date={{ w.day.isoformat() }}{{ extra_query }}{% elif extra_query %}?{{ extra_query[1:] }}{% endif %}"
+       title="{{ tip }}" aria-label="{{ tip }}"{% if w.selected %} aria-current="date"{% endif %}>
+    {% endif %}
+      <span class="wd">{{ label }}</span>
+      <svg class="mini-ring s-{{ w.status }}" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <circle class="mini-track" cx="16" cy="16" r="{{ w.ring.r }}"></circle>
+        {% if w.status != 'none' %}<circle class="mini-fill" cx="16" cy="16" r="{{ w.ring.r }}" stroke-dasharray="{{ w.ring.filled }} {{ w.ring.c }}" transform="rotate(-90 16 16)"></circle>{% endif %}
+        {% if w.status == 'over' and w.inner and w.inner.filled > 0 -%}
+        <circle class="mini-inner-track" cx="16" cy="16" r="{{ w.inner.r }}"></circle>
+        <circle class="mini-inner-halo" cx="16" cy="16" r="{{ w.inner.r }}" stroke-dasharray="{{ w.inner.filled }} {{ w.inner.c }}" transform="rotate(-90 16 16)"></circle>
+        <circle class="mini-over" cx="16" cy="16" r="{{ w.inner.r }}" stroke-dasharray="{{ w.inner.filled }} {{ w.inner.c }}" transform="rotate(-90 16 16)"></circle>
+        {%- endif %}
+      </svg>
+      <span class="dn">{{ w.day.day }}</span>
+    {% if w.future %}</span>{% else %}</a>{% endif %}
+    {% endfor %}
+  </div>
+  {% if next_week %}<a class="week-arrow" href="{{ base_url }}?date={{ next_week.isoformat() }}{{ extra_query }}" aria-label="下一周">›</a>
+  {% else %}<span class="week-arrow disabled" aria-hidden="true">›</span>{% endif %}
+  <input type="date" class="day-input week-pick" value="{{ selected.isoformat() }}"{% if limit_max %} max="{{ today.isoformat() }}"{% endif %}
+         data-goto="{{ base_url }}?date=" aria-label="跳到某一天">
+</nav>
+{% endmacro %}

@@ -1,0 +1,472 @@
+{% from "partials/macros.html" import food_picker %}
+{% from "partials/week_strip.html" import week_strip_nav %}
+{% set p = view.progress %}
+{% set meal_icons = {'breakfast': '🥣', 'snack_am': '🍎', 'lunch': '🍱', 'snack': '🍪', 'dinner': '🍲', 'night': '🌙'} %}
+{% set meal_short = {'breakfast': '早餐', 'snack_am': '上午', 'lunch': '午餐', 'snack': '下午', 'dinner': '晚餐', 'night': '夜宵'} %}
+{% set meal_meta = {} %}
+{% for _m in view.meals %}{% set _ = meal_meta.update({_m.key: _m}) %}{% endfor %}
+<div id="diary-day" data-ctx-date="{{ day.isoformat() }}" data-is-today="{{ '1' if is_today else '0' }}"{% if keep_add_open or draft %} data-keep-add-open="1"{% endif %}{% if added_toast %} data-added-toast="{{ added_toast }}"{% endif %}>
+  {# 手机饮食页顶栏（≤640px 显示，电脑版隐藏） #}
+  <div class="md-top">
+    <div class="md-datebtn">
+      <a class="md-chev" href="/diary?date={{ prev_day.isoformat() }}" aria-label="上一天">
+        <svg class="md-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </a>
+      <span class="md-date-trigger">
+        <span class="md-date-num num">{{ day.month }}/{{ day.day }}</span>
+        <small>{{ day|weekday }}</small>
+        <input type="date" class="md-date-pick" value="{{ day.isoformat() }}" data-goto="/diary?date=" aria-label="选择日期">
+      </span>
+      {% if next_day > today %}
+      {# 最多翻到今天：今天时「›」变灰，不能再往后翻（任务 056 A10） #}
+      <span class="md-chev is-off" aria-label="没有更晚的日期" aria-disabled="true">
+        <svg class="md-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </span>
+      {% else %}
+      <a class="md-chev" href="/diary?date={{ next_day.isoformat() }}" aria-label="下一天">
+        <svg class="md-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      {% endif %}
+    </div>
+    {% if is_today and day_hint() %}<span class="day-hint" data-day-hint>{{ day_hint() }}</span>{% endif %}
+    <span class="md-sp"></span>
+    <a class="md-ib" href="/foods" aria-label="食物库" title="食物库">
+      <svg class="md-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ nav_icons['/foods'] }}"/></svg>
+    </a>
+    {% if not is_today %}
+    <a class="md-ib tint md-today-btn" href="/diary" aria-label="回到今天" title="回到今天">今</a>
+    {% endif %}
+  </div>
+
+  {# 手机饮食页周条（≤640px 显示：单字星期 + 数字在圆环内 + 选中整块主色；支持左右滑动切周） #}
+  {% set md_ring_c = 69.1 %}
+  <nav class="md-week" aria-label="本周日期"
+       data-prev-week="/diary?date={{ prev_week.isoformat() }}"
+       {% if next_week %}data-next-week="/diary?date={{ next_week.isoformat() }}"{% endif %}>
+    {% for w in week_strip %}
+    {% set wd_short = '今' if w.today else '一二三四五六日'[w.day.weekday()] %}
+    {% set ring_pct = ([w.percent, 100]|min) if (w.percent is not none) else (100 if w.status == 'plain' else 0) %}
+    {% set ring_filled = (ring_pct / 100 * md_ring_c)|round(1) %}
+    {% if w.future %}
+    <span class="md-wd future" aria-disabled="true">
+    {% else %}
+    <a class="md-wd{{ ' on' if w.selected }}{{ ' today' if w.today }}"
+       href="/diary{% if not w.today %}?date={{ w.day.isoformat() }}{% endif %}"
+       {% if w.selected %}aria-current="date"{% endif %}>
+    {% endif %}
+      <span class="w">{{ wd_short }}</span>
+      <span class="r">
+        <svg viewBox="0 0 26 26" width="26" height="26" aria-hidden="true">
+          <circle class="trk" cx="13" cy="13" r="11" fill="none" stroke-width="3"/>
+          {% if w.status != 'none' and ring_filled > 0 %}
+          <circle class="val{{ ' over' if w.status == 'over' }}{{ ' plain' if w.status == 'plain' }}" cx="13" cy="13" r="11" fill="none" stroke-width="3" stroke-linecap="round"
+                  stroke-dasharray="{{ ring_filled }} {{ md_ring_c }}"/>
+          {% endif %}
+        </svg>
+        <span class="n num">{{ w.day.day }}</span>
+      </span>
+    {% if w.future %}</span>{% else %}</a>{% endif %}
+    {% endfor %}
+  </nav>
+
+  <div class="day-nav">
+    {% set title_kicker, title_main = day_title(day, today) %}
+    <div class="day-title">
+      <div class="kicker">{{ title_kicker }}</div>
+      <h1>{{ title_main }}{% if is_today and day_hint() %} <small class="day-hint" data-day-hint>{{ day_hint() }}</small>{% endif %}</h1>
+    </div>
+    {% if not is_today %}
+    <div class="day-nav-actions">
+      <a class="today-link" href="/diary">回到今天</a>
+    </div>
+    {% endif %}
+  </div>
+  {{ week_strip_nav(week_strip, day, today, prev_week, next_week, base_url="/diary", limit_max=false) }}
+
+  {# 添加抽屉打开时的错误只在抽屉里显示一次（见下面的 md-sheet-err），页面顶部不再重复 #}
+  {% if is_future %}<p class="notice info future-note" role="status">未来的日期不能记录</p>{% endif %}
+  {% with error = (none if ((keep_add_open or draft) and error) else error) %}{% include "partials/notice.html" %}{% endwith %}
+
+  {# 手机饮食页摘要卡（≤640px 显示，约 70–90px 高） #}
+  {% set md_over_kcal = p.kcal_target and p.kcal_remaining is not none and p.kcal_remaining < 0 %}
+  {% set md_macro_short = {'protein': '蛋白', 'fat': '脂肪', 'carbs': '碳水'} %}
+  <div class="card md-sum">
+    <div class="md-sum-left">
+      {% if p.kcal_target %}
+        {#- 任务 061：剩余绿字、超出红字，同一个字号，不再加大字「超」（下面的小字已经说了），卡片高度不变 -#}
+        {% if md_over_kcal %}
+        <span class="v num over">{{ (-p.kcal_remaining)|num(0) }}</span>
+        <span class="l">超出 kcal</span>
+        {% else %}
+        <span class="v num left">{{ p.kcal_remaining|num(0) }}</span>
+        <span class="l">剩余 kcal</span>
+        {% endif %}
+      {% else %}
+      <span class="v num">{{ p.kcal|num(0) }}</span>
+      <span class="l">已摄入 kcal</span>
+      {% endif %}
+    </div>
+    <div class="md-sum-mb">
+      {% for m in p.macros %}
+      {% set m_color = 'var(--macro-p)' if m.key == 'protein' else ('var(--macro-f)' if m.key == 'fat' else 'var(--macro-c)') %}
+      {% set m_over = m.key != 'protein' and m.target and m.grams > m.target %}
+      {% set m_pct = ([m.percent_of_target, 100]|min|round(1)) if m.target else 0 %}
+      <div class="md-sum-m">
+        <div class="lab"><i style="background:{{ m_color }}"></i>{{ md_macro_short.get(m.key, m.label) }}</div>
+        <div class="bar"><i style="width:{{ m_pct }}%;background:{{ 'var(--warn)' if m_over else m_color }}"></i></div>
+        <div class="val num">{{ m.grams|num(0) }}{% if m.target %}<span>/{{ m.target|num(0) }}</span>{% endif %}<span class="u">g</span></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="diary-layout">
+    {# 左列：六个餐次按时间线固定单列排布 #}
+    <div class="diary-meals">
+      {% for meal in view.meals %}
+      {# 空的餐次是一张矮卡片（仍可拖入）；「复制前一天」在标题行最右边 #}
+      <article class="meal{{ ' is-empty' if not meal.entries }}" id="meal-{{ meal.key }}" data-drop-meal="{{ meal.key }}" data-meal-label="{{ meal.label }}">
+        <div class="meal-head">
+          <h2><span class="b-ic food" aria-hidden="true">{{ meal_icons.get(meal.key, '🍽️') }}</span>{{ meal.label }}</h2>
+          {% if not meal.entries %}<span class="empty-hint">还没有记录</span>{% endif %}
+          <span class="meal-sum">
+            {% if meal.entries %}<span class="muted">蛋白 {{ meal.total.protein|num }} · 脂肪 {{ meal.total.fat|num }} · 碳水 {{ meal.total.carbs|num }}</span><span class="b-chip meal-kcal">{{ meal.total.kcal|num(0) }} kcal</span>{% endif %}
+            {% if meal.yesterday_count and not is_future %}
+            <button type="button" class="meal-copy" title="把前一天{{ meal.label }}的 {{ meal.yesterday_count }} 条记录复制到这一天"
+                    hx-post="/diary/copy" hx-vals='{"date": "{{ day.isoformat() }}", "meal": "{{ meal.key }}"}'
+                    hx-target="#diary-day" hx-swap="outerHTML"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>复制前一天 {{ meal.yesterday_count }} 条</button>
+            {% endif %}
+          </span>
+        </div>
+
+        {% if meal.entries %}
+        <ul class="entries">
+          {% for e in meal.entries %}
+          {% set n = e.nutrition %}
+          <li class="entry entry-row" data-entry-id="{{ e.id }}" data-entry-meal="{{ meal.key }}">
+            <span class="drag-handle" draggable="true" title="拖到另一餐" aria-hidden="true">⠿</span>
+            <span class="entry-name" title="{{ e.food_name }}{% if not e.food_id %}（食物已删除）{% endif %}">
+              {% if e.food_id %}<a href="/foods/{{ e.food_id }}">{{ e.food_name }}</a>{% else %}{{ e.food_name }} <small class="muted">（食物已删除）</small>{% endif %}
+            </span>
+            <span class="entry-macros muted num">蛋 {{ n.protein|num }} · 脂 {{ n.fat|num }} · 碳 {{ n.carbs|num }}</span>
+            <span class="grams-field">
+              <input type="number" name="grams" value="{{ e.grams|num }}" inputmode="decimal" step="0.1" min="0.1" max="{{ max_grams|num(0) }}"
+                     aria-label="{{ e.food_name }}的克数"
+                     hx-post="/diary/entries/{{ e.id }}" hx-trigger="change" hx-target="#diary-day" hx-swap="outerHTML">
+              <span class="unit">g</span>
+            </span>
+            <span class="entry-kcal num"><strong>{{ n.kcal|num(0) }}</strong><small>kcal</small></span>
+            <button type="button" class="icon-del" title="删除这条" aria-label="删除「{{ e.food_name }}」{{ e.grams|num }}g"
+                    hx-post="/diary/entries/{{ e.id }}/delete" hx-target="#diary-day" hx-swap="outerHTML"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+
+    {# 手机饮食页各餐卡片（≤640px 显示：有记录餐次 + 压缩单行/并排空餐次 + 点击条目展开操作） #}
+    <div class="md-meals">
+      {% for group in ([] if is_future else mobile_meal_groups) %}
+        {% if group.kind == 'filled' %}
+        {% set meal = group.meal %}
+        <article class="md-meal" data-mobile-meal="{{ meal.key }}">
+          <div class="md-meal-h">
+            <span class="em" aria-hidden="true">{{ meal_icons.get(meal.key, '🍽️') }}</span>
+            <span class="nm">{{ meal.label }}</span>
+            <span class="sp"></span>
+            <span class="kc num">{{ meal.total.kcal|num(0) }}<span class="u">kcal</span></span>
+            {% if not is_future %}
+            <button type="button" class="md-add" data-open-diary-add="{{ meal.key }}" aria-label="添加到{{ meal.label }}">
+              <svg class="md-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            {% endif %}
+          </div>
+          {% for e in meal.entries %}
+          {% set n = e.nutrition %}
+          <div class="md-it-wrap" data-md-entry="{{ e.id }}">
+            <button type="button" class="md-it" data-md-entry-toggle aria-expanded="false">
+              <span class="fn">{{ e.food_name }}</span>
+              <span class="g num">{{ e.grams|num }}<span class="u">g</span></span>
+              <span class="sp"></span>
+              <span class="kc num">{{ n.kcal|num(0) }}<span class="u">kcal</span></span>
+            </button>
+            <div class="md-it-ops" hidden>
+              <div class="md-op-macros num">蛋白 {{ n.protein|num }}<span class="u">g</span> · 脂肪 {{ n.fat|num }}<span class="u">g</span> · 碳水 {{ n.carbs|num }}<span class="u">g</span></div>
+              <form class="md-op-grams" hx-post="/diary/entries/{{ e.id }}" hx-target="#diary-day" hx-swap="outerHTML">
+                <label class="md-op-lbl" for="md-g-{{ e.id }}">克数</label>
+                <span class="md-op-gbox">
+                  <input id="md-g-{{ e.id }}" type="number" name="grams" value="{{ e.grams|num }}" inputmode="decimal"
+                         step="0.1" min="0.1" max="{{ max_grams|num(0) }}" required>
+                  <span class="md-op-u">g</span>
+                </span>
+                <button type="submit" class="md-op-btn is-save">保存</button>
+              </form>
+              <div class="md-op-row2">
+                <label class="md-op-move">
+                  <span>移到</span>
+                  <select name="meal" aria-label="把「{{ e.food_name }}」移到其他餐"
+                          data-sheet-select data-sheet-title="移到哪一餐"
+                          hx-post="/diary/entries/{{ e.id }}/move" hx-trigger="change"
+                          hx-target="#diary-day" hx-swap="outerHTML">
+                    <option value="" disabled selected>选择餐次…</option>
+                    {% for mkey, mlabel in meals %}
+                    {% if mkey != meal.key %}
+                    <option value="{{ mkey }}">{{ mlabel }}</option>
+                    {% endif %}
+                    {% endfor %}
+                  </select>
+                </label>
+                {% if e.food_id %}
+                <a class="md-op-btn" href="/foods/{{ e.food_id }}">食物详情</a>
+                {% endif %}
+                <button type="button" class="md-op-btn is-del"
+                        hx-post="/diary/entries/{{ e.id }}/delete" hx-target="#diary-day" hx-swap="outerHTML">删除</button>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </article>
+        {% else %}
+        {#- 空的餐：固定一行，只是比有记录的矮一点（任务 057，位置不再随记录变化） -#}
+        {% set meal = group.meals[0] %}
+        <div class="md-meal is-empty" data-mobile-meal="{{ meal.key }}">
+          <button type="button" class="md-meal-h md-meal-empty-btn" data-open-diary-add="{{ meal.key }}" aria-label="添加到{{ meal.label }}">
+            <span class="em" aria-hidden="true">{{ meal_icons.get(meal.key, '🍽️') }}</span>
+            <span class="nm">{{ meal.label }}</span>
+            <span class="sp"></span>
+            <span class="md-add" aria-hidden="true"><svg class="md-i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+          </button>
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    {# 右列固定面板：这天摄入 + 添加食物（含确认列表）+ 饮水 #}
+    <aside class="diary-side">
+      {% set ring_c = 213.6 %}
+      <article class="summary b-hero tone-food">
+        <div class="b-head">
+          <h2><span class="b-ic" aria-hidden="true">🔥</span>{{ '今日摄入' if is_today else '这天摄入' }}</h2>
+          {% if p.kcal_target %}
+          <span class="b-chip{{ ' over' if p.kcal_remaining < 0 }}">{% if p.kcal_remaining >= 0 %}还可摄入 {{ p.kcal_remaining|num(0) }} kcal{% else %}已超出 {{ (-p.kcal_remaining)|num(0) }} kcal{% endif %}</span>
+          {% endif %}
+        </div>
+        <div class="b-hero-main">
+          {% if p.kcal_target %}
+          <svg class="ring{{ ' over' if p.kcal_percent > 100 }}" viewBox="0 0 80 80" width="112" height="112" role="img"
+               aria-label="热量进度 {{ p.kcal_percent|num(0) }}%">
+            <circle class="ring-track" cx="40" cy="40" r="34"></circle>
+            <circle class="ring-fill" cx="40" cy="40" r="34"
+                    stroke-dasharray="{{ ([p.kcal_percent, 100]|min / 100 * ring_c)|round(1) }} {{ ring_c }}" transform="rotate(-90 40 40)"></circle>
+            <text class="ring-pct" x="40" y="41" text-anchor="middle">{{ p.kcal_percent|num(0) }}%</text>
+            <text class="ring-sub" x="40" y="52" text-anchor="middle">目标 {{ p.kcal_target|num(0) }}</text>
+          </svg>
+          {% endif %}
+          <div>
+            <div class="b-label">已摄入</div>
+            <div class="b-big num">{{ p.kcal|num(0) }}<small>{% if p.kcal_target %}/ {{ p.kcal_target|num(0) }} {% endif %}kcal</small></div>
+            <div class="b-sub">{% if p.kcal_target %}{{ view.entry_count }} 条记录{% else %}<a href="/settings#settings-goals">设定每日目标</a>后显示进度{% endif %}</div>
+          </div>
+        </div>
+        <div class="diary-macros">
+          {% for m in p.macros %}
+          {% set met = m.key == 'protein' and m.target and m.grams >= m.target %}
+          {% set over = m.key != 'protein' and m.target and m.grams > m.target %}
+          <div class="dm-row b-macro m-{{ m.key }}">
+            <div class="dm-top">
+              <span class="dm-name"><span class="dot m-{{ m.key }}"></span>{{ m.label }}</span>
+              <div class="b-bar dm-bar"><span class="{{ 'over' if over }}" style="width: {{ ([m.percent_of_target, 100]|min|round(1)) if m.target else 0 }}%"></span></div>
+              <span class="dm-val num"><strong>{{ m.grams|num }}</strong>{% if m.target %} / {{ m.target|num(0) }}{% endif %} g</span>
+            </div>
+            <div class="dm-sub{{ ' over' if over }}{{ ' met' if met }}">供能 {{ m.kcal_share|num(0) }}%{% if m.target %} · {% if met %}{% set extra = (m.grams - m.target)|num %}✓ 已达标{% if extra != '0' %} · 多 {{ extra }} g{% endif %}{% elif over %}超出 {{ (m.grams - m.target)|num }} g{% else %}还差 {{ (m.target - m.grams)|num }} g{% endif %}{% endif %}</div>
+          </div>
+          {% endfor %}
+          {% if sodium is defined and sodium %}
+          {% set sod_limit = sodium.limit if (sodium.limit and sodium.limit > 0) else none %}
+          {% set sod_over = sod_limit is not none and sodium.mg is not none and sodium.mg > sod_limit %}
+          {% set sod_missing = sodium.total - sodium.known %}
+          <div class="dm-row b-macro m-sodium">
+            <div class="dm-top{{ ' no-bar' if sod_limit is none }}">
+              <span class="dm-name"><span class="dot sodium"></span>钠</span>
+              {% if sod_limit is not none %}
+              <div class="b-bar dm-bar"><span class="{{ 'over' if sod_over }}" style="width: {{ ([sodium.percent, 100]|min|round(1)) if sodium.mg is not none else 0 }}%"></span></div>
+              {% endif %}
+              <span class="dm-val num"><strong>{{ sodium.mg|num(0) if sodium.mg is not none else ('0' if sodium.total == 0 else '—') }}</strong>{% if sod_limit is not none %} / {{ sod_limit|num(0) }}{% endif %} mg</span>
+            </div>
+            <div class="dm-sub{{ ' over' if sod_over }}">
+              {%- if sodium.mg is none -%}
+                {%- if sodium.total == 0 -%}
+                  {%- if sod_limit is not none %}还可 {{ sod_limit|num(0) }} mg{% else %}暂无记录{% endif -%}
+                {%- else -%}
+                  {{ sod_missing }} 条没有钠数据
+                {%- endif -%}
+              {%- else -%}
+                {%- if sod_limit is not none -%}
+                  {%- if sod_over %}超出 {{ (sodium.mg - sod_limit)|num(0) }} mg{% else %}还可 {{ (sod_limit - sodium.mg)|num(0) }} mg{% endif -%}
+                  {%- if sod_missing > 0 %} · {{ sod_missing }} 条没有钠数据{% endif -%}
+                {%- else -%}
+                  {%- if sod_missing > 0 %}{{ sod_missing }} 条没有钠数据{% else %}未设上限{% endif -%}
+                {%- endif -%}
+              {%- endif -%}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </article>
+
+      {# 全页唯一的添加入口：「快速录入 | 逐条添加」两个标签页，餐次选择两边同步（app.js 的 data-meal-sync）
+         电脑版 .diary-add-sheet 为 display:contents，原样在右列显示；手机版变为底部弹出的圆角抽屉。未来的日期不能记录，整块不渲染 #}
+      {% if not is_future %}
+      <div id="diary-add-scrim" class="diary-add-scrim" hidden></div>
+      <div id="diary-add-sheet" class="diary-add-sheet" role="dialog" aria-modal="true" aria-label="添加食物" data-day="{{ day.isoformat() }}"
+           {% for _m in view.meals %} data-m-{{ _m.key }}-label="{{ _m.label }}" data-m-{{ _m.key }}-yesterday="{{ _m.yesterday_count }}" data-m-{{ _m.key }}-entries="{{ _m.entries|length }}"{% endfor %}>
+        <div class="md-sheet-chrome">
+          <div class="plus-grab" aria-hidden="true"></div>
+          <div class="md-sheet-top">
+            {#- 餐次由标题里的芯片决定（任务 057）：点开用通用底部选择抽屉换餐，隐藏的 meal 字段和复制前一天跟着变 -#}
+            <h2 class="md-sheet-title">添加到
+              <button type="button" class="md-meal-chip" data-sheet-meal-pick aria-haspopup="dialog" aria-label="换一餐"
+                      data-meals='{{ meals|list|tojson }}'><span data-sheet-meal-name>{{ meal_meta[quick_meal].label if quick_meal in meal_meta else '饮食' }}</span><svg class="md-meal-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+            </h2>
+            <button type="button" class="md-sheet-close" data-close-diary-add aria-label="关闭添加抽屉">×</button>
+          </div>
+          <button type="button" class="md-sheet-copy" data-sheet-copy hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+            <span data-sheet-copy-text>复制前一天</span>
+          </button>
+          {% if (keep_add_open or draft) and error %}
+          <p class="notice err md-sheet-err" role="alert">{{ error }}</p>
+          {% endif %}
+        </div>
+      {% set atab = add_tab or 'quick' %}
+      <article class="quick" id="diary-add" data-tabs{% if add_tab %} data-explicit-tab="1"{% endif %}>
+        <div class="b-head">
+          <h2><span class="b-ic food" aria-hidden="true">✨</span>添加食物</h2>
+          <div class="seg-switch" role="tablist" aria-label="添加方式">
+            <button type="button" role="tab" data-quick-tab="quick" aria-selected="{{ 'true' if atab == 'quick' else 'false' }}">快速录入</button>
+            <button type="button" role="tab" data-quick-tab="one" aria-selected="{{ 'true' if atab == 'one' else 'false' }}">逐条添加</button>
+          </div>
+        </div>
+        <form data-quick-panel="quick" hx-post="/diary/quick" hx-target="#diary-day" hx-swap="outerHTML"
+              hx-indicator="#quick-busy" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt"{% if atab != 'quick' %} hidden{% endif %}>
+          <input type="hidden" name="date" value="{{ day.isoformat() }}">
+          <input type="hidden" name="meal" value="{{ quick_meal }}" data-meal-sync>
+          <label for="quick-text" class="visually-hidden">快速录入</label>
+          <div class="quick-input-wrap">
+            <textarea id="quick-text" name="text" rows="2" maxlength="1000" data-enter-submit
+                      placeholder="说或输入，例如：中午一碗米饭两个鸡蛋">{{ quick_text or '' }}</textarea>
+            <div class="quick-input-tools">
+              <button type="button" class="quick-icon-btn" data-voice-input title="语音输入（点键盘上的麦克风说话）" aria-label="语音输入">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"></path></svg>
+              </button>
+              <button type="button" class="quick-icon-btn" data-label-scan data-scan-from="diary" title="拍营养成分表识别" aria-label="拍标签识别">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.6-2h4.8L16 6h1.5A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"></path><circle cx="12" cy="12.5" r="3.2"></circle></svg>
+              </button>
+            </div>
+          </div>
+          <div class="quick-row">
+            <button type="submit">解析并添加</button>
+            <span id="quick-busy" class="htmx-indicator" aria-busy="true">正在解析…</span>
+          </div>
+          {% if not llm_ready %}
+          <small class="muted">尚未配置 AI 模型：只能识别「名称 克数」的写法，且食物需要已在食物库里。<a href="/settings#settings-llm" data-sheet-nav>去配置</a></small>
+          {% endif %}
+        </form>
+        <form class="add-entry" data-quick-panel="one" hx-post="/diary/entries" hx-target="#diary-day" hx-swap="outerHTML"
+              hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt"{% if atab != 'one' %} hidden{% endif %}>
+          <input type="hidden" name="date" value="{{ day.isoformat() }}">
+          <input type="hidden" name="meal" value="{{ quick_meal }}" data-meal-sync>
+          <div class="add-line">
+            {{ food_picker(placeholder="搜索食物库，如「鸡蛋」", autofocus=focus_add, qty_sheet=true) }}
+            <span class="grams-field">
+              <input type="number" name="grams" inputmode="decimal" step="0.1" min="0.1" max="{{ max_grams|num(0) }}"
+                     placeholder="克数" aria-label="克数" required data-after-pick>
+              <span class="unit">g</span>
+            </span>
+          </div>
+          <span class="portion-chips" aria-live="polite"></span>
+          <div class="quick-row">
+            <button type="submit">添加</button>
+          </div>
+        </form>
+      </article>
+
+      {% if draft %}
+      <article class="quick-confirm" id="quick-confirm">
+        <h2>请确认</h2>
+        <p class="muted">下面的内容还没有保存。核对并修改后点「确认并保存」；不想保存的条目取消勾选。营养值由程序按「每 100g 值 × 克数 ÷ 100」计算。</p>
+        {% if draft.error %}<p class="notice err" role="alert">{{ draft.error }}</p>{% endif %}
+        {% if draft.unparsed %}
+        <p class="notice warn">
+          这些内容没能解析，已跳过：「{{ draft.unparsed|join('」「') }}」{% if draft.llm_error %}（{{ draft.llm_error }}）{% endif %}。
+          可以改成「名称 克数」的写法后重新输入。
+        </p>
+        {% endif %}
+        {# novalidate：未勾选的条目允许留空，校验统一在服务端做 #}
+        <form hx-post="/diary/quick/confirm" hx-target="#diary-day" hx-swap="outerHTML" novalidate
+              hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
+          <input type="hidden" name="date" value="{{ day.isoformat() }}">
+          <input type="hidden" name="text" value="{{ quick_text or '' }}">
+          <input type="hidden" name="count" value="{{ (draft.items|map(attribute='index')|max + 1) if draft.items else 0 }}">
+          {% for item in draft.items %}
+          {% include "partials/quick_item.html" %}
+          {% endfor %}
+          <div class="quick-row">
+            <label class="quick-meal">
+              保存到
+              <select name="meal" aria-label="保存到哪一餐" data-sheet-select data-sheet-title="保存到哪一餐">
+                {% for key, label in meals %}
+                <option value="{{ key }}" {% if quick_meal == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button type="submit">确认并保存</button>
+            <button type="button" class="secondary outline"
+                    hx-get="/diary/day?date={{ day.isoformat() }}" hx-target="#diary-day" hx-swap="outerHTML">取消</button>
+          </div>
+        </form>
+      </article>
+      {% endif %}
+      </div>
+
+      {% endif %}{# /not is_future：添加入口 #}
+
+      {% if not is_future %}{% include "partials/diary_water.html" %}{% endif %}
+
+      {% if sodium is defined and sodium %}
+      {% set sod_limit = sodium.limit if (sodium.limit and sodium.limit > 0) else none %}
+      {% set sod_over = sod_limit is not none and sodium.mg is not none and sodium.mg > sod_limit %}
+      {% set sod_missing = sodium.total - sodium.known %}
+      <article class="md-sodium">
+        <div class="dm-row b-macro m-sodium">
+          <div class="dm-top{{ ' no-bar' if sod_limit is none }}">
+            <span class="dm-name"><span class="dot sodium"></span>钠</span>
+            {% if sod_limit is not none %}
+            <div class="b-bar dm-bar"><span class="{{ 'over' if sod_over }}" style="width: {{ ([sodium.percent, 100]|min|round(1)) if sodium.mg is not none else 0 }}%"></span></div>
+            {% endif %}
+            <span class="dm-val num"><strong>{{ sodium.mg|num(0) if sodium.mg is not none else ('0' if sodium.total == 0 else '—') }}</strong>{% if sod_limit is not none %} / {{ sod_limit|num(0) }}{% endif %} mg</span>
+          </div>
+          <div class="dm-sub{{ ' over' if sod_over }}">
+            {%- if sodium.mg is none -%}
+              {%- if sodium.total == 0 -%}
+                {%- if sod_limit is not none %}还可 {{ sod_limit|num(0) }} mg{% else %}暂无记录{% endif -%}
+              {%- else -%}
+                {{ sod_missing }} 条没有钠数据
+              {%- endif -%}
+            {%- else -%}
+              {%- if sod_limit is not none -%}
+                {%- if sod_over %}超出 {{ (sodium.mg - sod_limit)|num(0) }} mg{% else %}还可 {{ (sod_limit - sodium.mg)|num(0) }} mg{% endif -%}
+                {%- if sod_missing > 0 %} · {{ sod_missing }} 条没有钠数据{% endif -%}
+              {%- else -%}
+                {%- if sod_missing > 0 %}{{ sod_missing }} 条没有钠数据{% else %}未设上限{% endif -%}
+              {%- endif -%}
+            {%- endif -%}
+          </div>
+        </div>
+      </article>
+      {% endif %}
+    </aside>
+  </div>
+</div>

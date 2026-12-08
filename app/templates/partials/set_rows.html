@@ -1,0 +1,70 @@
+{#- 一个动作的各组输入：记录训练和编辑训练日共用。d 需要 key、log_type、per_side；可选 last（"上次 11-12：…"摘要）
+    和 prev（上次每一组的文字，按组号显示在"上次"列）。 -#}
+{#- ticks=True（记录训练页，任务 058）：每组右边是 ✓ 方框，只保存打了勾的组；上次的值做成灰色占位（row.ph），
+    点 ✓ 时空着的格子用占位值填上。删除一组：电脑上是行尾的 ✕，手机上左滑这一行露出「删除」。 -#}
+{%- macro ph(row, f, default) -%}{{ (row.ph or {}).get(f) or default }}{%- endmacro -%}
+{%- macro set_row(d, row, n, show_details=false, ticks=false) -%}
+<tr class="set-row{% if row.kind == 'warmup' %} warmup{% endif %}{% if ticks and row.done == '1' %} is-done{% endif %}"{% if ticks %} data-tick-row{% endif %}>
+  <td class="set-no">{{ n }}</td>
+  {%- set p = (d.prev[n - 1] if d.prev and n <= d.prev|length else '') %}
+  <td class="set-prev">{{ p or '—' }}</td>
+  {% if d.log_type == 'weight_reps' %}
+  <td><input type="number" name="{{ d.key }}_w" value="{{ row.w }}" inputmode="decimal" step="0.25" min="0" max="1000" aria-label="重量" placeholder="{{ ph(row, 'w', 'kg') }}"></td>
+  <td><input type="number" name="{{ d.key }}_r" value="{{ row.r }}" inputmode="numeric" step="1" min="1" max="1000" aria-label="次数" placeholder="{{ ph(row, 'r', '次') }}"></td>
+  {% elif d.log_type == 'bodyweight_reps' %}
+  <td><input type="number" name="{{ d.key }}_w" value="{{ row.w }}" inputmode="decimal" step="0.25" min="-200" max="500" aria-label="额外负重" placeholder="{{ ph(row, 'w', '0') }}"></td>
+  <td><input type="number" name="{{ d.key }}_r" value="{{ row.r }}" inputmode="numeric" step="1" min="1" max="1000" aria-label="次数" placeholder="{{ ph(row, 'r', '次') }}"></td>
+  {% elif d.log_type == 'time' %}
+  <td><input type="number" name="{{ d.key }}_s" value="{{ row.s }}" inputmode="numeric" step="1" min="1" max="36000" aria-label="秒数" placeholder="{{ ph(row, 's', '秒') }}"></td>
+  <td><input type="number" name="{{ d.key }}_w" value="{{ row.w }}" inputmode="decimal" step="0.25" min="0" max="1000" aria-label="负重" placeholder="{{ ph(row, 'w', '可选') }}"></td>
+  {% else %}
+  <td data-col-label="时长（分）"><input type="number" name="{{ d.key }}_m" value="{{ row.m }}" inputmode="decimal" step="0.5" min="0.5" max="1440" aria-label="时长" placeholder="{{ ph(row, 'm', '分钟') }}"></td>
+  <td data-col-label="速度（km/h）"><input type="number" name="{{ d.key }}_v" value="{{ row.v }}" inputmode="decimal" step="0.1" min="0.5" max="80" aria-label="速度" placeholder="{{ ph(row, 'v', '可选') }}"></td>
+  <td data-col-label="坡度（%）"><input type="number" name="{{ d.key }}_i" value="{{ row.i }}" inputmode="decimal" step="0.5" min="0" max="30" aria-label="坡度" placeholder="{{ ph(row, 'i', '可选') }}"></td>
+  <td data-col-label="距离（km）"><input type="number" name="{{ d.key }}_d" value="{{ row.d }}" inputmode="decimal" step="0.01" min="0" max="500" aria-label="距离" placeholder="{{ ph(row, 'd', '可选') }}"></td>
+  {% endif %}
+  {% if d.log_type != 'cardio' and show_details %}
+  <td class="set-rpe" data-col-label="RPE"><input type="number" name="{{ d.key }}_rpe" value="{{ row.rpe }}" inputmode="decimal" step="0.5" min="1" max="10" aria-label="RPE" placeholder="可选"></td>
+  <td class="set-kind" data-col-label="类型">
+    <select name="{{ d.key }}_kind" aria-label="组的类型">
+      <option value="work" {% if row.kind != 'warmup' %}selected{% endif %}>正式</option>
+      <option value="warmup" {% if row.kind == 'warmup' %}selected{% endif %}>热身</option>
+    </select>
+  </td>
+  {% endif %}
+  <td class="row-actions">
+    {% if d.log_type != 'cardio' and not show_details %}
+    <input type="hidden" name="{{ d.key }}_rpe" value="{{ row.rpe }}">
+    <input type="hidden" name="{{ d.key }}_kind" value="{{ 'warmup' if row.kind == 'warmup' else 'work' }}">
+    {% elif d.log_type == 'cardio' %}
+    <input type="hidden" name="{{ d.key }}_kind" value="work">
+    {% endif %}
+    {% if ticks %}
+    <input type="hidden" name="{{ d.key }}_done" value="{{ '1' if row.done == '1' else '' }}" data-tick-done>
+    <input type="hidden" name="{{ d.key }}_ph" value="{{ (row.ph or {})|tojson|forceescape }}" data-tick-ph>
+    <button type="button" class="set-del set-del-tick" data-remove-set aria-label="删除这一组" title="删除这一组">✕</button>
+    <button type="button" class="set-tick" data-tick-set aria-pressed="{{ 'true' if row.done == '1' else 'false' }}" aria-label="第 {{ n }} 组完成">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+    </button>
+    {% else %}
+    <button type="button" class="set-del" data-remove-set aria-label="删除这一组" title="删除这一组">✕</button>
+    {% endif %}
+  </td>
+</tr>
+{%- endmacro -%}
+
+{%- macro set_head(d, show_details=false) -%}
+    <thead>
+      <tr>
+        <th class="set-no">组</th>
+        {%- set has_last = d.last and d.last.startswith('上次') %}
+        <th class="set-prev"{% if has_last %} title="{{ d.last }}"{% endif %}>{{ d.last.split('：')[0] if has_last else '上次' }}</th>
+        {% if d.log_type == 'weight_reps' %}<th><span class="mx-desk-only">重量（kg{% if d.per_side %} · 每侧{% endif %}）</span><span class="mx-mob-only">kg{% if d.per_side %}·每侧{% endif %}</span></th><th><span class="mx-desk-only">次数</span><span class="mx-mob-only">次</span></th>
+        {% elif d.log_type == 'bodyweight_reps' %}<th><span class="mx-desk-only">额外负重（kg）</span><span class="mx-mob-only">负重</span></th><th><span class="mx-desk-only">次数</span><span class="mx-mob-only">次</span></th>
+        {% elif d.log_type == 'time' %}<th><span class="mx-desk-only">秒数</span><span class="mx-mob-only">秒</span></th><th><span class="mx-desk-only">负重（kg）</span><span class="mx-mob-only">负重</span></th>
+        {% else %}<th>时长（分钟）</th><th>速度（km/h）</th><th>坡度（%）</th><th>距离（km）</th>{% endif %}
+        {% if d.log_type != 'cardio' and show_details %}<th>RPE</th><th>类型</th>{% endif %}
+        <th class="row-actions"></th>
+      </tr>
+    </thead>
+{%- endmacro -%}

@@ -1,0 +1,3 @@
+<button type="button" class="star{{ ' on' if m.favorite }}" hx-post="/movements/{{ m.id }}/favorite" hx-swap="outerHTML"
+        aria-pressed="{{ 'true' if m.favorite else 'false' }}" title="{{ '取消收藏' if m.favorite else '收藏' }}"
+        aria-label="{{ '取消收藏' if m.favorite else '收藏' }} {{ m.name }}">{{ '★' if m.favorite else '☆' }}</button>

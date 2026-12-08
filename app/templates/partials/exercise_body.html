@@ -1,0 +1,607 @@
+{% from "partials/macros.html" import info_btn %}
+{% macro duration(minutes) -%}{{ minutes|dur }}{%- endmacro %}
+{% macro ex_emoji(e) -%}
+{%- set k = e.activity_key or '' -%}
+{%- if e.source in ('workout', 'opengym') -%}💪
+{%- elif k.startswith('walk') or k.startswith('hik') or k == 'stairs' -%}🚶
+{%- elif k.startswith('run') or k == 'rope' -%}🏃
+{%- elif k.startswith('cycle') -%}🚴
+{%- elif k.startswith('swim') -%}🏊
+{%- elif k in ('yoga', 'stretch', 'pilates') -%}🧘
+{%- elif k == 'strength' -%}🏋️
+{%- elif k == 'core' -%}🔥
+{%- else -%}⚡{%- endif -%}
+{%- endmacro %}
+{% macro mx_trend_pane(t, key, visible=false) -%}
+<div class="mx-tr-pane" data-mx-trend-pane="{{ key }}"{% if not visible %} hidden{% endif %}>
+  <div class="mx-stats4">
+    <div><b class="num">{{ t.totals.active_days }}<small>天</small></b><span>运动</span></div>
+    <div><b class="num">{{ t.totals.count }}<small>次</small></b><span>次数</span></div>
+    <div><b class="num">{% if t.totals.minutes %}{{ t.totals.minutes|dur(compact=true) }}{% else %}0{% endif %}</b><span>时长</span></div>
+    <div><b class="num">{{ t.totals.kcal|num(0) }}<small>kcal</small></b><span>消耗</span></div>
+  </div>
+  <div class="mx-tr-bars{% if t.bars|length > 16 %} is-dense{% endif %}" style="--cols: {{ t.bars|length }}" role="img" aria-label="每日运动消耗柱状图">
+    {% for bar in t.bars %}
+    <i class="{{ 'is-today' if bar.today and bar.kcal else ('is-z' if not bar.kcal else '') }}" style="height: {{ [(bar.pct * 0.5)|round|int, 5]|max if bar.kcal else 3 }}px" title="{{ bar.date }}：{{ bar.kcal|num(0) }} kcal"></i>
+    {% endfor %}
+  </div>
+  <div class="mx-tr-axis"><span>{{ t.start_label }}</span><span>{{ t.mid_label }}</span><span>今天</span></div>
+</div>
+{%- endmacro %}
+<div id="exercise-body" data-ctx-date="{{ (selected or today).isoformat() }}">
+  {% include "partials/notice.html" %}
+
+  {% set week = summaries[0][1] %}
+  {% set month4 = summaries[1][1] %}
+  {% set tg = today_group %}
+
+  {# 手机运动概览：本周卡、今天卡、训练日横滑、趋势卡（电脑隐藏） #}
+  <div class="mx-overview">
+    {% include "partials/exercise_week_card.html" %}
+
+    <article class="card mx-today">
+      <div class="mx-td-hd">
+        <span>🏋️ 今天</span>
+        {% if tg %}<small>{{ tg.kcal|num(0) }} kcal{% if tg.minutes %} · {{ tg.minutes|dur(compact=true) }}{% endif %}</small>{% endif %}
+        <span class="mx-sp"></span>
+        {#- 两个圆按钮下面各加一个小字，分清哪个是快速添加、哪个是记录训练（任务 057） -#}
+        <span class="mx-rb-col">
+          <button type="button" class="mx-rb" data-open-quick-modal data-quick-date="{{ today.isoformat() }}" aria-label="快速添加">
+            <svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"></path></svg>
+          </button>
+          <span class="mx-rb-lbl" aria-hidden="true">快速</span>
+        </span>
+        <span class="mx-rb-col">
+          <a class="mx-rb is-solid" href="/exercise/workout/new" aria-label="记录训练">
+            <svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          </a>
+          <span class="mx-rb-lbl" aria-hidden="true">训练</span>
+        </span>
+      </div>
+      {#- 有没保存的新建训练草稿时显示（app.js 按 localStorage 填链接并显示，任务 058） -#}
+      <a class="mx-draft-row" href="/exercise/workout/new" data-wk-draft-row data-wk-draft-link hidden>
+        <span>有一次没保存的训练</span><span class="mx-draft-go">继续 ›</span>
+      </a>
+      {% if tg %}
+      <div class="mx-wrows">
+        {% for e in tg.exercises %}
+        <a class="mx-wrow" href="/exercise?day={{ today.isoformat() }}#exercise-day-detail"
+           {% if selected != today %}hx-get="/exercise/body?day={{ today.isoformat() }}" hx-target="#exercise-body" hx-swap="outerHTML"{% endif %}
+           data-mx-scroll-detail>
+          <span class="mx-wrow-ic" aria-hidden="true">{{ ex_emoji(e) }}</span>
+          <div class="mx-wrow-mid">
+            <div class="mx-wrow-nm">{{ e.name }}</div>
+            <div class="mx-wrow-sub">
+              {%- if e.source == 'workout' and e.entries -%}{{ e.entries|length }} 个动作{% if e.sets %} · {{ e.sets }} 组{% endif %}{% if e.duration_min %} · {{ e.duration_min|dur }}{% endif %}
+              {%- elif e.sets -%}{{ e.sets }} 组{% if e.duration_min %} · {{ e.duration_min|dur }}{% endif %}
+              {%- elif e.duration_min -%}{{ e.duration_min|dur }}
+              {%- else -%}实测{%- endif -%}
+            </div>
+          </div>
+          <span class="mx-wrow-kc num">{{ e.kcal|num(0) }}<small>kcal</small></span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="mx-td-empty">今天还没有运动</p>
+      {% endif %}
+    </article>
+
+    <div class="mx-tdays-wrap">
+      <div class="mx-sec">
+        <span>🗂️ 训练日</span>
+        <span class="mx-sp"></span>
+        <a class="mx-days-manage" href="/exercise/days">管理 ›</a>
+      </div>
+      <div class="mx-tdays">
+        {% if quick_days %}
+        {% for d in quick_days %}
+        <a class="mx-tday" href="/exercise/workout/new?day={{ d.id }}">
+          <div class="mx-tday-nm">{{ d.name }}</div>
+          <div class="mx-tday-sub">{{ d.count }} 个动作</div>
+          <div class="mx-tday-sub">{% if d.last_date %}最近 {{ d.last_date }}{% else %}还没练过{% endif %}</div>
+          <span class="mx-tday-go" aria-hidden="true">
+            <svg class="mx-i-fill" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"></path></svg>
+          </span>
+        </a>
+        {% endfor %}
+        {% else %}
+        <a class="mx-tday is-empty" href="/exercise/days/new">
+          <div class="mx-tday-nm">＋ 新建训练日</div>
+          <div class="mx-tday-sub">把常练动作存成计划</div>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <article class="card mx-trend">
+      <div class="mx-tr-hd">
+        <span>📊 趋势</span>
+        <span class="mx-sp"></span>
+        <div class="mx-seg2" role="tablist" aria-label="趋势范围">
+          <button type="button" role="tab" class="is-on" data-mx-trend-tab="2w" aria-selected="true">2 周</button>
+          <button type="button" role="tab" data-mx-trend-tab="4w" aria-selected="false">4 周</button>
+        </div>
+      </div>
+      {{ mx_trend_pane(trend_2w, '2w', true) }}
+      {{ mx_trend_pane(trend_4w, '4w', false) }}
+    </article>
+  </div>
+
+  <div class="bento ex-bento">
+    {# 主卡片：本周运动（运动 = 薄荷） #}
+    <article class="b-hero tone-move viz-root exercise-summary">
+      <div class="b-head">
+        <h2><span class="b-ic" aria-hidden="true">🔥</span>{{ summaries[0][0] }}运动消耗</h2>
+        <span class="b-chip">{{ week.start|md }} ~ {{ week.end|md }}</span>
+      </div>
+      <div class="b-hero-main ex-hero-main">
+        <div>
+          <div class="b-label">总消耗</div>
+          <div class="b-big num">{{ week.kcal|num(0) }}<small>kcal</small></div>
+          <div class="b-sub">运动天数 {{ week.active_days }} 天 · {{ week.count }} 次{% if week.minutes %} · {{ duration(week.minutes) }}{% endif %}</div>
+        </div>
+        <div class="week-bars" role="img" aria-label="本周每天的运动消耗">
+          {% for b in week_bars %}
+          <div class="wb{{ ' today' if b.today }}{{ ' future' if b.future }}{{ ' rest' if not b.kcal and not b.future }}" title="{{ b.label }}：{{ b.kcal|num(0) }} kcal">
+            <span class="wb-bar" style="height: {{ [b.height, 8]|max if b.kcal else 0 }}%"></span>
+            <span class="wb-label">{{ b.label }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% if week.count %}
+      <div class="b-minis">
+        {% for s in week.shares %}
+        <div class="b-mini">
+          <div class="b-mini-label">{{ s.label }}</div>
+          <div class="b-mid num">{{ s.kcal|num(0) }}<small>kcal</small></div>
+          <div class="b-bar"><span class="share-{{ loop.index }}" style="width: {{ s.percent|round(1) }}%"></span></div>
+          <div class="b-mini-foot">{{ s.percent|num(0) }}%</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="b-sub">{{ summaries[0][0] }}还没有运动记录。</p>
+      {% endif %}
+    </article>
+
+    {# 今天 #}
+    {% set tg = today_group %}
+    {% if tg %}
+    <a class="card b-card ex-today" href="/exercise?day={{ today.isoformat() }}"
+       hx-get="/exercise/body?day={{ today.isoformat() }}" hx-target="#exercise-body" hx-swap="outerHTML">
+      <div class="b-head"><h2><span class="b-ic" aria-hidden="true">🏋️</span>今天</h2></div>
+      <div class="b-mid num move-text">{{ tg.kcal|num(0) }}<small>kcal{% if tg.minutes %} · {{ duration(tg.minutes) }}{% endif %}</small></div>
+      <div class="b-chips">
+        {% for e in tg.exercises[:3] %}<span class="b-pill">{{ e.name }}{% if e.sets %} · {{ e.sets }} 组{% elif e.duration_min %} · {{ e.duration_min|dur }}{% endif %}</span>{% endfor %}
+        {% if tg.exercises|length > 3 %}<span class="b-pill">+{{ tg.exercises|length - 3 }}</span>{% endif %}
+      </div>
+    </a>
+    {% else %}
+    <article class="card b-card ex-today is-empty">
+      <div class="b-head"><h2><span class="b-ic" aria-hidden="true">🏋️</span>今天</h2></div>
+      <div class="ex-today-empty">
+        <p class="ex-empty-msg">今天还没有运动记录</p>
+        <div class="ex-empty-actions">
+          <a role="button" href="/exercise/workout/new">记录训练</a>
+          <button type="button" class="secondary outline" data-open-quick-modal data-quick-date="{{ today.isoformat() }}">快速添加</button>
+        </div>
+      </div>
+    </article>
+    {% endif %}
+
+    {# 今日能量平衡：摄入用饮食的橙色，消耗用运动的薄荷色；缺口 = 总消耗 − 已吃（任务 060，和首页一致） #}
+    {% set en = today_energy %}
+    <a class="card b-card tone-food ex-energy" href="/balance">
+      <div class="b-head"><h2><span class="b-ic" aria-hidden="true">⚖️</span>今日能量平衡</h2></div>
+      <div class="en-row"><span><span class="dot food"></span>摄入</span><b class="num food-text">{{ en.intake|num(0) }}</b></div>
+      {% if en.tdee %}
+      <div class="en-row"><span><span class="dot move"></span>总消耗（含运动 {{ en.exercise|num(0) }}）</span><b class="num move-text">{{ en.tdee|num(0) }}</b></div>
+      <div class="en-row en-total"><span>{{ '盈余' if en.gap < 0 else '缺口' }}</span><b class="num{{ ' warn-text' if en.gap < 0 }}">{{ en.gap|abs|num(0) }}</b></div>
+      <div class="b-foot">总消耗 − 已吃；今天还没吃完，晚上会越来越接近实际</div>
+      {% else %}
+      <div class="b-sub">需要{{ en.missing|join('、') }}才能估算总消耗</div>
+      {% endif %}
+    </a>
+
+    {# 近 4 周 #}
+    <article class="card b-card span-2 ex-month">
+      <div class="b-head">
+        <h2><span class="b-ic move" aria-hidden="true">📅</span>{{ summaries[1][0] }}</h2>
+        <span class="muted">{{ month4.start|md }} ~ {{ month4.end|md }}</span>
+      </div>
+      {% if month4.count %}
+      <div class="ex-stats">
+        <div><div class="b-label">运动天数</div><div class="b-mid num">{{ month4.active_days }}<small>天</small></div></div>
+        <div><div class="b-label">次数</div><div class="b-mid num">{{ month4.count }}<small>次</small></div></div>
+        <div><div class="b-label">总时长</div><div class="b-mid num">{% if month4.minutes %}{{ month4.minutes|dur(compact=true) }}{% else %}—{% endif %}</div></div>
+        <div><div class="b-label">总消耗</div><div class="b-mid num move-text">{{ month4.kcal|num(0) }}<small>kcal</small></div></div>
+      </div>
+      <div class="ex-share-line">
+        {% for s in month4.shares %}<span><span class="dot share-{{ loop.index }}"></span>{{ s.label }} {{ s.percent|num(0) }}% · {{ s.kcal|num(0) }} kcal</span>{% endfor %}
+      </div>
+      {% else %}
+      <p class="b-sub">{{ summaries[1][0] }}还没有运动记录。</p>
+      {% endif %}
+    </article>
+  </div>
+
+  <div class="section-head"><h2 class="section-title kicker">近两周</h2></div>
+  <div class="bento ex-bento-2">
+    <article class="card viz-root chart-card tone-move span-2">
+      <div class="tile-head"><h2><span class="b-ic" aria-hidden="true">📊</span>每日运动消耗</h2></div>
+      {% if daily_chart %}
+      <p class="muted chart-sub">最近 {{ chart_days }} 天（两周），按 MET 法估算（手表实测值除外）；每周合计见「周期回顾」。</p>
+      <div class="chart-box short">
+        <canvas data-chart="exercise-daily-data" role="img"
+                aria-label="最近 {{ chart_days }} 天每天的运动消耗柱状图。每天的数值见下方月历。"></canvas>
+      </div>
+      <script type="application/json" id="exercise-daily-data">{{ daily_chart|tojson }}</script>
+      {% else %}
+      <p class="muted empty">最近 {{ chart_days }} 天没有运动记录。</p>
+      {% endif %}
+    </article>
+
+    <article class="card span-2 ex-days">
+      <div class="b-head">
+        <h2><span class="b-ic move" aria-hidden="true">🗂️</span>训练日</h2>
+        <a class="more mx-days-manage" href="/exercise/days">管理 ›</a>
+      </div>
+      {% if quick_days %}
+      <ul class="ex-day-list">
+        {% for d in quick_days[:5] %}
+        <li>
+          <span class="ex-day-name">{{ d.name }}<small>{{ d.count }} 个动作{% if d.last_date %} · 最近 {{ d.last_date }}{% endif %}</small></span>
+          <a role="button" class="secondary small" href="/exercise/workout/new?day={{ d.id }}">开始训练</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="b-sub">还没有训练日。<a href="/exercise/days/new">新建一个</a>，或在某次训练旁点「存为训练日」。</p>
+      {% endif %}
+    </article>
+  </div>
+
+  <article class="month-card" data-swipe-month data-swipe-target="#exercise-body"
+           data-swipe-prev="/exercise/body?month={{ nav.prev }}"{% if nav.next %} data-swipe-next="/exercise/body?month={{ nav.next }}"{% endif %}>
+    <div class="month-head">
+      <div class="month-nav">
+        <a role="button" class="secondary outline small" href="/exercise?month={{ nav.prev }}" aria-label="上个月"
+           hx-get="/exercise/body?month={{ nav.prev }}" hx-target="#exercise-body" hx-swap="outerHTML">‹</a>
+        <h2>{{ nav.month.year }} 年 {{ nav.month.month }} 月</h2>
+        {% if nav.next %}
+        <a role="button" class="secondary outline small" href="/exercise?month={{ nav.next }}" aria-label="下个月"
+           hx-get="/exercise/body?month={{ nav.next }}" hx-target="#exercise-body" hx-swap="outerHTML">›</a>
+        <a class="today-link" href="/exercise" hx-get="/exercise/body" hx-target="#exercise-body" hx-swap="outerHTML">回到本月</a>
+        {% else %}
+        <span role="button" class="secondary outline small" aria-disabled="true">›</span>
+        {% endif %}
+      </div>
+      <span class="muted">
+        {% if month_totals.count %}本月 {{ month_totals.active_days }} 天 · {{ month_totals.count }} 次{% if month_totals.minutes %} · <span class="mx-desk-only">{{ duration(month_totals.minutes) }}</span><span class="mx-mob-only">{{ month_totals.minutes|dur(compact=true) }}</span>{% endif %} · <strong>{{ month_totals.kcal|num(0) }}</strong> kcal
+        {% else %}本月还没有运动记录{% endif %}
+      </span>
+    </div>
+    <div class="month-grid exercise-cells" role="grid" aria-label="{{ nav.month.year }} 年 {{ nav.month.month }} 月的运动记录">
+      {% for w in "一二三四五六日" %}<div class="month-weekday" role="columnheader"><span class="mx-desk-only">周</span>{{ w }}</div>{% endfor %}
+      {% for week in nav.weeks %}{% for d in week %}
+      {% set g = by_day.get(d) %}
+      {% if d.month != nav.month.month %}
+      <div class="month-cell out" role="gridcell"></div>
+      {% elif d > today %}
+      <div class="month-cell future" role="gridcell"><span class="cell-num">{{ d.day }}</span></div>
+      {% else %}
+      <a class="month-cell{{ ' has' if g }}{{ ' today' if d == today }}{{ ' selected' if d == selected }}" role="gridcell"
+         href="/exercise?month={{ nav.key }}&amp;day={{ d.isoformat() }}"
+         hx-get="/exercise/body?month={{ nav.key }}&amp;day={{ d.isoformat() }}" hx-target="#exercise-body" hx-swap="outerHTML"
+         {% if d == selected %}aria-current="date"{% endif %}>
+        <span class="cell-num">{{ d.day }}{% if d == today %} <small>今天</small>{% endif %}</span>
+        {% if g %}
+        <span class="cell-main">{{ g.kcal|num(0) }} <small>kcal</small></span>
+        {% for e in g.exercises[:2] %}<span class="cell-line">{{ e.name }}</span>{% endfor %}
+        <span class="cell-sub">
+          {%- if g.exercises|length > 2 %}共 {{ g.exercises|length }} 次{% if g.minutes %} · {% endif %}{% endif %}
+          {%- if g.minutes %}{{ duration(g.minutes) }}{% endif -%}
+        </span>
+        {% endif %}
+      </a>
+      {% endif %}
+      {% endfor %}{% endfor %}
+    </div>
+
+    {% if selected %}
+    <section id="exercise-day-detail" class="day-detail">
+      {% set g = selected_group %}
+      <header class="exercise-day-head">
+        <strong>{{ selected.month }} 月 {{ selected.day }} 日 <small class="muted">{{ selected|weekday }}{% if selected == today %} · 今天{% endif %}</small></strong>
+        <span class="ex-day-head-right">
+          <span class="muted">
+            {% if g %}{{ g.exercises|length }} 次{% if g.minutes %} · {{ duration(g.minutes) }}{% endif %} · <strong class="day-kcal">{{ g.kcal|num(0) }}</strong> kcal
+            {% else %}这天没有运动记录{% endif %}
+          </span>
+          {% if selected != today %}
+          <button type="button" class="act-btn ex-backfill-btn" data-open-quick-modal data-quick-date="{{ selected.isoformat() }}">＋ 补记</button>
+          {% endif %}
+        </span>
+      </header>
+      {% if g %}
+      <ul class="entries exercise-list exercise-day">
+        {% for e in g.exercises %}
+        {% set b = e.breakdown %}
+        <li class="entry ex-entry">
+          <div class="ex-entry-head">
+            <span class="entry-name">
+              <span class="mx-mob-only mx-day-ic" aria-hidden="true">{{ ex_emoji(e) }}</span>
+              <strong>{{ e.name }}</strong>
+              {% if e.source == 'opengym' %}<span class="tag" title="早先从 openGym 导入的训练">历史导入</span>{% endif %}
+              {% if e.prs %}<span class="tag recipe">PR ×{{ e.prs|length }}</span>{% endif %}
+              {% set wp = workout_prs.get(e.id) %}
+              {% if wp %}<span class="tag recipe" title="{% for r in wp %}{{ r.movement }} {{ r.label }} {{ r.value|num(1) }} {{ r.unit }}（之前 {{ r.previous|num(1) }}）{% if not loop.last %}&#10;{% endif %}{% endfor %}">个人纪录 ×{{ wp|length }}</span>{% endif %}
+            </span>
+            <span class="exercise-kcal">
+              <strong>{{ e.kcal|num(0) }}</strong> kcal
+              {% if e.is_estimate %}<span class="tag ai" title="按 MET 法估算，个体差异可达 ±20%">估算值</span>{% else %}<span class="tag">实测</span>{% endif %}
+            </span>
+          </div>
+          <div class="ex-entry-sub">
+            <span class="exercise-meta">
+              {% if e.started_at %}{{ e.started_at|localtime('%H:%M') }} · {% endif %}
+              {%- if e.duration_min %}{{ e.duration_min|dur }}{% if e.source == 'workout' and not b.duration_given %}<small>（估算）</small>{% endif %}{% else %}未填时长{% endif %}
+              {%- if e.sets %} · {{ e.sets }} 组{% endif %}
+              {%- if e.volume %} · 训练量 {{ e.volume|num(0) }} kg{% endif %}
+            </span>
+            <span class="ex-actions">
+              {% if e.source == 'workout' %}<a class="act-btn" href="/exercise/workout/{{ e.id }}" title="查看或修改各组">编辑训练</a>
+              <form class="inline-tag" method="post" action="/exercise/days/from-workout/{{ e.id }}"><button type="submit" class="act-btn" title="把这次训练的动作和顺序存成训练日">存为训练日</button></form>{% endif %}
+            {% if e.source == 'workout' %}
+            <details class="swap duration-edit act-pop">
+              <summary class="act-btn">改时长</summary>
+              <div class="duration-panel">
+              <form class="duration-form" hx-post="/exercise/{{ e.id }}/duration" hx-target="#exercise-body" hx-swap="outerHTML"
+                    {% if e.method == 'frozen' %}hx-confirm="这是从历史记录转换来的训练，改时长后会按新算法重新计算热量（现在 {{ e.kcal|num(0) }} kcal）。继续吗？" data-confirm-title="重新计算热量？" data-confirm-ok="继续" data-confirm-danger="0"{% endif %}>
+                <input type="hidden" name="month" value="{{ nav.key }}">
+                <input type="hidden" name="day" value="{{ selected.isoformat() }}">
+                <input type="number" name="duration" value="{{ e.duration_min|num(0) if b.duration_given else '' }}" inputmode="numeric"
+                       step="1" min="1" max="600" placeholder="总时长" aria-label="「{{ e.name }}」的总时长（分钟）">
+                <span class="unit">分钟</span>
+                <button type="submit" class="small">保存并重算</button>
+              </form>
+              <small class="muted block">从开始到结束，含休息。留空 = 按每组次数和休息时间估算。</small>
+              </div>
+            </details>
+            {% endif %}
+            {% if e.source == 'manual' %}
+            <details class="swap duration-edit manual-edit act-pop">
+              <summary class="act-btn">修改</summary>
+              <div class="duration-panel manual-panel">
+                <form class="manual-edit-form" hx-post="/exercise/{{ e.id }}/manual" hx-target="#exercise-body" hx-swap="outerHTML">
+                  <input type="hidden" name="month" value="{{ nav.key }}">
+                  <input type="hidden" name="day" value="{{ selected.isoformat() }}">
+                  <div class="manual-edit-fields">
+                    <label>日期
+                      <input type="date" name="date" value="{{ e.local_date.isoformat() }}" max="{{ today.isoformat() }}" required>
+                    </label>
+                    <label>时长（分钟）
+                      <input type="number" name="minutes" value="{{ e.duration_min|num(0) if e.duration_min else '' }}"
+                             inputmode="decimal" step="1" min="1" max="1440" placeholder="分钟"
+                             {% if e.method != 'watch' %}required{% endif %}>
+                    </label>
+                    {% if e.method == 'watch' %}
+                    <label>消耗（kcal）
+                      <input type="number" name="kcal" value="{{ e.kcal|num(0) }}"
+                             inputmode="decimal" step="1" min="1" max="10000" required>
+                    </label>
+                    {% endif %}
+                  </div>
+                  <div class="manual-edit-actions">
+                    <button type="submit" class="small">{{ '保存' if e.method == 'watch' else '保存并重算' }}</button>
+                  </div>
+                </form>
+              </div>
+            </details>
+            {% endif %}
+              <button type="button" class="act-btn act-danger"
+                      hx-post="/exercise/{{ e.id }}/delete" hx-vals='{{ {"month": nav.key, "day": selected.isoformat() if selected else ""}|tojson }}'
+                      hx-target="#exercise-body" hx-swap="outerHTML"
+                      aria-label="删除 {{ e.name }}">删除</button>
+            </span>
+          </div>
+          {% if e.source == 'workout' and e.entries %}
+          <div class="table-wrap">
+          <table class="workout-detail">
+            <tbody>
+              {% for w in e.entries %}
+              <tr>
+                <td class="name">{{ w.movement_name }}{% if w.per_side %} <small class="muted">每侧</small>{% endif %}</td>
+                <td class="sets muted">{{ set_summary(w) }}{% if w.note %} · {{ w.note }}{% endif %}</td>
+                <td class="num muted">{% if w.minutes %}{{ w.minutes|dur }}{% endif %}</td>
+                <td class="num">{% if w.kcal is not none %}{{ w.kcal|num(0) }} kcal{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          {% endif %}
+          {% if e.is_estimate %}
+          <details class="calc">
+            <summary>计算明细</summary>
+            <ul>
+              {% if b.workout %}
+              {% for r in b.workout.entries %}
+              <li>{{ r.name }}：MET {{ r.met|num }} × {{ b.workout.weight_kg|num }} kg × {{ r.minutes|num(1) }} 分钟 ÷ 60 = {{ r.kcal|num(0) }} kcal
+                <small class="muted">（{{ r.method }}{% if r.category != 'cardio' %}；估算用时 {{ r.estimated_minutes|num(1) }} 分钟{% endif %}）</small></li>
+              {% endfor %}
+              {% endif %}
+              {% if b.manual %}
+              <li>MET {{ b.manual.met|num }} × {{ b.manual.weight_kg|num }} kg × {{ b.manual.minutes|num(0) }} 分钟 ÷ 60 = {{ e.kcal|num(0) }} kcal</li>
+              {% endif %}
+              {% if b.strength %}
+              <li>
+                力量：MET {{ b.strength.met|num }} × {{ b.weight_kg|num }} kg × {{ b.strength.minutes|num(0) }} 分钟 ÷ 60 = {{ b.strength.kcal|num(0) }} kcal
+                <small class="muted">
+                  （基础 {{ b.strength.base_met|num }}{% if b.strength.intensity_adjust %}，强度 {{ '%+.1f'|format(b.strength.intensity_adjust) }}{% endif %}{% if b.strength.density_adjust %}，密度 {{ '%+.1f'|format(b.strength.density_adjust) }}{% endif %}；{{ b.strength.work_sets }} 个正式组{% if b.strength.avg_rpe is not none %}，平均 RPE {{ b.strength.avg_rpe|num }}{% endif %}）
+                </small>
+              </li>
+              {% endif %}
+              {% for c in b.cardio or [] %}
+              <li>
+                有氧「{{ c.name }}」：MET {{ c.met|num }} × {{ b.weight_kg|num }} kg × {{ c.minutes|num }} 分钟 ÷ 60 = {{ c.kcal|num(0) }} kcal
+                <small class="muted">（{{ c.method }}{% if c.speed_kmh %}，{{ c.speed_kmh|num }} km/h{% endif %}{% if c.incline %}，坡度 {{ c.incline|num }}%{% endif %}）</small>
+              </li>
+              {% endfor %}
+              {% for note in b.notes or [] %}<li class="muted">{{ note }}</li>{% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+    {% endif %}
+    <p class="muted chart-note">
+      点某一天查看当天的记录。估算公式：消耗 kcal = MET × 体重(kg) × 时长(小时)。
+    </p>
+  </article>
+
+  {% set qmode = quick_mode or 'single' %}
+  {% set qf = quick_form or {} %}
+  <dialog id="quick-add-dialog" class="quick-modal" aria-labelledby="quick-add-modal-title"{% if quick_open %} data-open="true"{% endif %}>
+    <div class="modal-inner quick-add">
+      <div class="plus-grab mx-mob-only" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="quick-add-modal-title"><span class="b-ic move" aria-hidden="true">⚡</span>快速添加</h2>
+        <button type="button" class="modal-close" data-close-quick-modal aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <div class="seg-switch" role="tablist" aria-label="快速添加的方式">
+          <button type="button" role="tab" data-quick-tab="single" aria-selected="{{ 'true' if qmode == 'single' else 'false' }}">单项运动</button>
+          <button type="button" role="tab" data-quick-tab="day" aria-selected="{{ 'true' if qmode == 'day' else 'false' }}">训练日</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        {% if quick_error %}<p class="notice err" role="alert">{{ quick_error }}</p>{% endif %}
+        <form data-quick-panel="day" hx-post="/exercise/quick-day" hx-target="#exercise-body" hx-swap="outerHTML"{% if qmode != 'day' %} hidden{% endif %}>
+          <p class="muted quick-add-intro">把训练日（计划）里的动作按顺序一次填入，每个动作的各组带入上次的重量和次数（从没练过的用训练日里的计划），存成一次训练；之后在「编辑训练」里逐组微调。</p>
+          <input type="hidden" name="month" value="{{ nav.key }}">
+          <input type="hidden" name="day" value="{{ selected.isoformat() if selected else '' }}">
+          {% if quick_days %}
+          <div class="grid">
+            <label>
+              日期
+              <input type="date" name="date" value="{{ qf.date or form.date }}" max="{{ today.isoformat() }}" required>
+            </label>
+            <label>
+              训练日
+              <select name="training_day" data-quick-day required>
+                {% for d in quick_days %}
+                <option value="{{ d.id }}" data-workout-name="{{ d.workout_name }}" data-last-minutes="{{ d.last_minutes or '' }}"
+                        data-last-date="{{ d.last_date }}" {% if qf.training_day == d.id|string %}selected{% endif %}>{{ d.name }} · {{ d.count }} 个动作</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+          <div class="grid">
+            <label>
+              总时长（分钟）
+              <input type="number" name="duration" value="{{ qf.duration }}" inputmode="numeric" step="1" min="1" max="600" placeholder="从开始到结束，含休息">
+              <small class="quick-day-hint" data-quick-day-hint></small>
+            </label>
+            <label>
+              名称（可选）
+              <input type="text" name="name" value="{{ qf.name }}" maxlength="120" placeholder="默认按训练日，如「腿部训练」" data-quick-day-name>
+            </label>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="secondary outline" data-close-quick-modal>取消</button>
+            <button type="submit">添加</button>
+          </div>
+          {% else %}
+          <p class="muted">还没有训练日。<a href="/exercise/days/new">新建训练日</a>，或在某次训练旁点「存为训练日」。</p>
+          <div class="modal-foot">
+            <button type="button" class="secondary outline" data-close-quick-modal>取消</button>
+          </div>
+          {% endif %}
+        </form>
+
+        <form class="exq-form" data-quick-panel="single" data-exq-form
+              data-weight-kg="{{ estimate_weight_kg }}"
+              hx-post="/exercise" hx-target="#exercise-body" hx-swap="outerHTML"{% if qmode != 'single' %} hidden{% endif %}>
+          <input type="hidden" name="month" value="{{ nav.key }}">
+          <input type="hidden" name="day" value="{{ selected.isoformat() if selected else '' }}">
+          <div class="exq-scroll">
+            <div class="exq-date-row">
+              <span class="exq-lbl">日期</span>
+              <input type="date" name="date" value="{{ form.date }}" max="{{ today.isoformat() }}" data-short-date="today" aria-label="运动日期" required>
+            </div>
+
+            <div class="exq-sec">
+              <div class="exq-sec-head">
+                <span class="exq-lbl">运动类型</span>
+                <a class="exq-workout-link" href="/exercise/workout/new?date={{ form.date }}" data-quick-workout-link>按动作记录训练 ›</a>
+              </div>
+              <div class="exq-chips" data-exq-chips role="radiogroup" aria-label="选择运动类型">
+                {% for chip in quick_activity_chips %}
+                <button type="button"
+                        class="exq-chip{{ ' is-on' if form.activity == chip.key }}"
+                        role="radio"
+                        aria-checked="{{ 'true' if form.activity == chip.key else 'false' }}"
+                        data-exq-act="{{ chip.key }}"
+                        data-exq-short="{{ chip.short }}"
+                        data-exq-met="{{ chip.met }}">{{ chip.short }}</button>
+                {% endfor %}
+                <button type="button" class="exq-chip exq-chip-all" data-exq-all>全部 {{ activities|length }} 项 ›</button>
+              </div>
+              <select name="activity" class="visually-hidden" aria-label="运动类型" tabindex="-1" data-exq-select>
+                <option value=""{% if not form.activity %} selected{% endif %}>不选（直接填消耗）</option>
+                {% for key, label, met in activities %}
+                <option value="{{ key }}" data-short="{{ activity_short_labels[key] }}" data-met="{{ met }}" {% if form.activity == key %}selected{% endif %}>{{ label }} · MET {{ met }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="exq-sec">
+              <span class="exq-lbl">时长（分钟）</span>
+              <div class="exq-min-row">
+                <input type="number" name="minutes" value="{{ form.minutes or '' }}" inputmode="decimal" step="1" min="1" max="1440" placeholder="如 40" aria-label="时长（分钟）" data-exq-minutes>
+                <div class="exq-min-chips" role="group" aria-label="快捷时长">
+                  {% for m in (20, 30, 40, 60) %}
+                  <button type="button" class="exq-min-chip{{ ' is-on' if form.minutes|string == m|string }}" data-exq-min="{{ m }}">{{ m }}</button>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+
+            <div class="exq-pair">
+              <div class="exq-field">
+                <div class="exq-lbl-row">
+                  <label for="exq-kcal-input">消耗（可选）</label>
+                  {{ info_btn('exq-kcal-tip', '消耗填写说明') }}
+                </div>
+                <input id="exq-kcal-input" type="number" name="kcal" value="{{ form.kcal or '' }}" inputmode="decimal" step="1" min="1" max="10000" placeholder="kcal" data-exq-kcal>
+              </div>
+              <div class="exq-field">
+                <div class="exq-lbl-row"><label for="exq-name-input">名称（可选）</label></div>
+                <input id="exq-name-input" type="text" name="name" value="{{ form.name or '' }}" maxlength="120"
+                       placeholder="{{ '默认「' ~ activity_short_labels[form.activity] ~ '」' if form.activity in activity_short_labels else '默认「运动」' }}" data-exq-name>
+              </div>
+            </div>
+            <small id="exq-kcal-tip" class="muted info-tip-panel mob-collapsible exq-kcal-tip" data-info-panel>填了就以它为准；不填则按类型和时长估算。</small>
+
+            <div class="exq-est" data-exq-est aria-live="polite">
+              <span class="exq-est-text" data-exq-est-text>选运动或填消耗</span>
+              <button type="button" class="info-btn exq-est-info" data-info-toggle="exq-est-tip" data-exq-est-info aria-expanded="false" aria-controls="exq-est-tip" aria-label="计算说明" hidden><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><path d="M10 9v5M10 6.2h.01"></path></svg></button>
+            </div>
+            <small id="exq-est-tip" class="muted info-tip-panel exq-kcal-tip exq-est-tip" data-info-panel data-info-hidden data-exq-est-tip hidden></small>
+          </div>
+
+          <div class="modal-foot exq-foot">
+            <button type="button" class="secondary outline exq-cancel" data-close-quick-modal>取消</button>
+            <button type="submit" class="exq-submit" data-exq-submit>添加</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+</div>

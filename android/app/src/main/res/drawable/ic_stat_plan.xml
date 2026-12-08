@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 通知小图标：单色（系统只用它的透明度），火苗形状取自启动图标，裁到 24dp -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="60"
+    android:viewportHeight="60">
+    <group
+        android:translateX="-24"
+        android:translateY="-24">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54 27C58.5 39.5 72 46 72 62A18 18 0 0 1 36 62C36 54.5 39.5 49.5 44 46C45 52 47.5 55 51 56.5C49 46.5 49 37 54 27Z M54 55C57.5 60.5 62.5 63 62.5 69A8.5 8.5 0 0 1 45.5 69C45.5 63.5 50.5 60.5 54 55Z" />
+    </group>
+</vector>

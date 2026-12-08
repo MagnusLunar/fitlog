@@ -1,0 +1,259 @@
+<article id="settings-data">
+  <h2><span class="b-ic" aria-hidden="true">⚙️</span>通用</h2>
+  {% if data_error %}<p class="notice err" role="alert">{{ data_error }}</p>{% endif %}
+  {% if data_notice %}<p class="notice ok" role="status">{{ data_notice }}</p>{% endif %}
+
+  {# 任务 054：本分页分三组（数据 / 通知 / 关于）。以后版本号、功能介绍、帮助、开源地址这类系统级内容都放在这里 #}
+  {# 任务 056：最上面加「日期」组：一天从几点开始（凌晨补记前一天时，分界时间之前都算前一天）。手机上点开是底部选择抽屉，电脑上是普通下拉 #}
+  <section class="gen-group" data-gen-group="date">
+    <p class="gen-group-title">日期</p>
+    <div class="gen-list">
+      <label class="sd-row gen-select-row">
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+        </span>
+        <span class="sd-row-label">一天从几点开始</span>
+        <select class="gen-select" name="hour" data-day-start data-sheet-select data-sheet-title="一天从几点开始" aria-label="一天从几点开始">
+          {% for h in day_start_hours %}
+          <option value="{{ h }}"{{ ' selected' if h == day_start_value }}>{{ h }}:00{{ '（默认）' if h == 0 }}</option>
+          {% endfor %}
+        </select>
+        <span class="m-more-chev" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+        </span>
+      </label>
+    </div>
+    <p class="gen-note">凌晨在这个时间之前记的，都算前一天</p>
+  </section>
+
+  <section class="gen-group" data-gen-group="data">
+    <p class="gen-group-title">数据</p>
+
+  {# 手机端（≤640px）两行入口：点击弹出底部面板，防止误触直接下载 #}
+  <div class="sd-mobile-list">
+    <button type="button" class="sd-row" data-sd-open="export" aria-haspopup="dialog" aria-controls="sd-export-sheet">
+      <span class="m-more-ic move" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg>
+      </span>
+      <span class="sd-row-label">导出数据</span>
+      <span class="sd-row-meta">CSV / JSON</span>
+      <span class="m-more-chev" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+      </span>
+    </button>
+    <button type="button" class="sd-row" data-sd-open="backup" aria-haspopup="dialog" aria-controls="sd-backup-sheet">
+      <span class="m-more-ic move" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"></path></svg>
+      </span>
+      <span class="sd-row-label">备份与恢复</span>
+      {#- 任务 059 B5：APP 里超过 8 天没备份（自动备份没成功）亮红点 -#}
+      {% if backup_overdue is defined and backup_overdue is not none %}
+      <span class="sd-row-meta num is-overdue"><span class="sd-dot" aria-hidden="true"></span>{% if backup_overdue %}上次备份 {{ backup_overdue }} 天前{% else %}从未备份{% endif %}</span>
+      {% else %}
+      <span class="sd-row-meta num">{% if last_backup_label %}上次备份 {{ last_backup_label }}{% else %}从未备份{% endif %}</span>
+      {% endif %}
+      <span class="m-more-chev" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+      </span>
+    </button>
+  </div>
+
+  {# 电脑端（>640px）原有三段，保持外观和行为不变 #}
+  <div class="sd-desktop">
+    <h3>导出</h3>
+    <p class="muted">CSV 可以直接用 Excel 打开；JSON 包含全部数据。导出内容不含登录密码和 API Key。</p>
+    <div class="toolbar">
+      <a role="button" class="secondary outline" href="/export/meals.csv">饮食明细 CSV</a>
+      <a role="button" class="secondary outline" href="/export/weights.csv">体重 CSV</a>
+      <a role="button" class="secondary outline" href="/export/measurements.csv">围度 CSV</a>
+      <a role="button" class="secondary outline" href="/export/exercises.csv">运动 CSV</a>
+      <a role="button" class="secondary outline" href="/export/all.json">完整数据 JSON</a>
+    </div>
+    <h3>备份</h3>
+    <p class="muted">备份文件包含全部数据<strong>和 API Key</strong>，请妥善保管。</p>
+    <div class="toolbar">
+      <a role="button" href="/settings/backup">下载备份</a>
+    </div>
+    <p class="muted"><small>{% if last_backup_label %}上次备份：{{ last_backup_label }}{% else %}从未备份{% endif %}</small></p>
+    <h3>从备份恢复</h3>
+    <form method="post" action="/settings/restore" enctype="multipart/form-data"
+          data-confirm="恢复会用备份替换当前全部数据（当前数据会先自动另存一份），确定吗？"
+          data-confirm-title="用备份替换当前数据？" data-confirm-ok="恢复" data-confirm-danger="0">
+      <label>
+        选择备份文件
+        <input type="file" name="file" accept=".db" required>
+      </label>
+      <div class="button-row">
+        <button type="submit" class="secondary danger-outline">从备份恢复</button>
+      </div>
+    </form>
+    <p class="muted"><small>从电脑版搬到手机：把电脑上 <code>data/fitlog.db</code> 传到手机，在这里选它恢复。</small></p>
+  </div>
+  </section>
+
+  {# 通知：只在 APP 里显示（电脑版浏览器通知仍在计划页的胶囊里）。状态和面板内容由 plans-notify.js 按 FitlogApp 桥填写 #}
+  {% if app_mode %}
+  <section class="gen-group gen-notify" data-gen-group="notify">
+    <p class="gen-group-title">通知</p>
+    <div class="gen-list">
+      <button type="button" class="sd-row" data-sd-open="notify" data-gen-notify-row aria-haspopup="dialog" aria-controls="sd-notify-sheet">
+        <span class="m-more-ic move" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+        </span>
+        <span class="sd-row-label">通知权限</span>
+        <span class="sd-row-meta"><span class="gen-pill" data-gen-notify-pill hidden></span></span>
+        <span class="m-more-chev" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+        </span>
+      </button>
+    </div>
+  </section>
+  {% endif %}
+
+  {# 关于：版本、上次启动耗时。以后「功能介绍」「帮助」「开源地址」也加在这一组 #}
+  <section class="gen-group" data-gen-group="about">
+    <p class="gen-group-title">关于</p>
+    <div class="gen-list">
+      <div class="sd-row is-static" data-gen-version>
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+        </span>
+        <span class="sd-row-label">版本</span>
+        <span class="sd-row-meta num">{{ app_version }}</span>
+      </div>
+      {% if app_mode %}
+      <div class="sd-row is-static" data-gen-startup hidden>
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+        </span>
+        <span class="sd-row-label">上次启动</span>
+        <span class="sd-row-meta wrap" data-gen-startup-text></span>
+      </div>
+      {% endif %}
+      {# 诊断信息（任务 055）：只在 APP 里显示（有 FitlogApp.copyDiagnostics 才由 plans-notify.js 取消隐藏），复制的内容不含饮食、体重等个人数据 #}
+      <button type="button" class="sd-row" data-gen-diag hidden>
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8a1 1 0 0 1 1 1v1H7V5a1 1 0 0 1 1-1zM7 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-1M9 12h6M9 16h4"></path></svg>
+        </span>
+        <span class="sd-row-label">诊断信息</span>
+        <span class="sd-row-meta">复制</span>
+      </button>
+    </div>
+  </section>
+
+  {# 手机端底部面板遮罩与面板（导出数据 / 备份与恢复 / 通知权限） #}
+  <div id="sd-scrim" class="sd-scrim" hidden></div>
+
+  <div id="sd-export-sheet" class="sd-sheet" role="dialog" aria-modal="true" aria-label="导出数据" hidden>
+    <div class="plus-grab" aria-hidden="true"></div>
+    <div class="md-sheet-top">
+      <h2 class="md-sheet-title">导出数据</h2>
+      <button type="button" class="md-sheet-close" data-sd-close aria-label="关闭导出面板">×</button>
+    </div>
+    <div class="sd-opt-card" role="radiogroup" aria-label="选择导出格式">
+      {% set export_items = [
+        ('/export/meals.csv', '饮食明细 CSV', 'food', 'M4 3v7a3 3 0 0 0 3 3v8M7 3v7M10 3v7M17 3v18M17 3c2 2 2 6 0 8'),
+        ('/export/weights.csv', '体重 CSV', 'food', 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm4 5a4 4 0 0 1 8 0m-4 0l2-2'),
+        ('/export/measurements.csv', '围度 CSV', 'food', 'M3 8h18v8H3V8zm4 0v3m4-3v4m4-4v3m4-3v4'),
+        ('/export/exercises.csv', '运动 CSV', 'move', 'M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12'),
+        ('/export/all.json', '完整数据 JSON', 'neutral', 'M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2m8-14h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2')
+      ] %}
+      {% for href, label, tone, path_d in export_items %}
+      <button type="button" class="sd-opt" role="radio" aria-checked="false" data-sd-export-url="{{ href }}">
+        <span class="sd-opt-ic {{ tone }}" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ path_d }}"></path></svg>
+        </span>
+        <span class="sd-opt-label">{{ label }}</span>
+        <span class="sd-opt-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"></path></svg>
+        </span>
+      </button>
+      {% endfor %}
+    </div>
+    <p class="sd-hint">CSV 可以用 Excel 打开；不含密码和 API Key</p>
+    <button type="button" class="sd-primary-btn" data-sd-export-submit disabled>保存到手机</button>
+  </div>
+
+  <div id="sd-backup-sheet" class="sd-sheet" role="dialog" aria-modal="true" aria-label="备份与恢复" hidden>
+    <div class="plus-grab" aria-hidden="true"></div>
+    <div class="md-sheet-top">
+      <h2 class="md-sheet-title">备份与恢复</h2>
+      <button type="button" class="md-sheet-close" data-sd-close aria-label="关闭备份与恢复面板">×</button>
+    </div>
+    <div class="sd-panel-card">
+      <section class="sd-sec">
+        <div class="sd-sec-head">
+          <h3>备份</h3>
+          <span class="sd-sec-meta num">{% if last_backup_label %}上次备份：{{ last_backup_label }}{% else %}从未备份{% endif %}</span>
+        </div>
+        <p class="sd-sec-note">包含全部数据和 API Key，请妥善保管</p>
+        {% if app_mode %}<p class="sd-sec-note">每周自动备份一次到「下载/热量账本」，保留最近 4 份</p>{% endif %}
+        <button type="button" class="sd-primary-btn" data-sd-backup-download="/settings/backup">保存备份到手机</button>
+      </section>
+      <hr class="sd-divider">
+      <section class="sd-sec">
+        <div class="sd-sec-head">
+          <h3>从备份恢复</h3>
+        </div>
+        <form class="sd-restore-form" method="post" action="/settings/restore" enctype="multipart/form-data"
+              data-confirm="恢复会用备份替换当前全部数据（当前数据会先自动另存一份），确定吗？"
+              data-confirm-title="用备份替换当前数据？" data-confirm-ok="恢复" data-confirm-danger="0">
+          <label>
+            选择备份文件
+            <input type="file" name="file" accept=".db" required>
+          </label>
+          <button type="submit" class="secondary danger-outline sd-restore-btn">从备份恢复</button>
+        </form>
+        <p class="sd-sec-note">从电脑版搬到手机：把电脑上 <code>data/fitlog.db</code> 传到手机，在这里选它恢复。</p>
+      </section>
+    </div>
+  </div>
+
+  {% if app_mode %}
+  {# 通知权限面板（任务 054）：第 1 步状态来自 FitlogApp.notifyState()；第 2、3 步系统读不到状态，只给本机品牌的菜单路径 #}
+  <div id="sd-notify-sheet" class="sd-sheet" role="dialog" aria-modal="true" aria-label="通知权限" hidden>
+    <div class="plus-grab" aria-hidden="true"></div>
+    <div class="md-sheet-top">
+      <h2 class="md-sheet-title">让提醒准时到</h2>
+      <button type="button" class="md-sheet-close" data-sd-close aria-label="关闭通知权限面板">×</button>
+    </div>
+    <div class="sd-panel-card gen-steps">
+      <section class="gen-step" data-gen-step="notify">
+        <span class="gen-step-no" data-gen-step-no>1</span>
+        <div class="gen-step-main">
+          <div class="gen-step-head">
+            <strong>允许通知</strong>
+            <span class="gen-step-act" data-gen-notify-act></span>
+          </div>
+          <p class="gen-step-note">没有这一项，提醒不会弹出。</p>
+        </div>
+      </section>
+      {% for step, title in (('autostart', '允许自启动'), ('background', '不限制后台')) %}
+      <hr class="sd-divider gen-step-sep" data-gen-step-sep="{{ step }}">
+      <section class="gen-step" data-gen-step="{{ step }}">
+        <span class="gen-step-no" data-gen-step-no>{{ loop.index + 1 }}</span>
+        <div class="gen-step-main">
+          <div class="gen-step-head"><strong>{{ title }}</strong></div>
+          <p class="gen-step-path" data-gen-step-path></p>
+          <button type="button" class="gen-step-btn" data-gen-act="open-app">打开应用详情</button>
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+    <details class="gen-other">
+      <summary>其他品牌的路径</summary>
+      <ul class="gen-brands">
+        {% for b in notify_brands %}
+        <li data-gen-brand="{{ b.key }}" data-match="{{ b.match|join(',') }}"
+            data-autostart="{{ b.autostart }}" data-background="{{ b.background }}">
+          <b>{{ b.label }}<span class="gen-local" hidden>本机</span></b>
+          <span>自启动：{{ b.autostart or '不需要' }}</span>
+          <span>后台：{{ b.background }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    <p class="sd-hint">不同系统版本菜单名可能略有差异。</p>
+  </div>
+  {% endif %}
+</article>

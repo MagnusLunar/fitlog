@@ -1,0 +1,43 @@
+{#- 训练里的一个动作（一张卡片）：动作信息 + 各组的输入行。d 是 DraftEntry。 -#}
+{%- from "partials/set_rows.html" import set_row, set_head -%}
+<section class="workout-entry set-card card{% if d.missing %} entry-missing{% endif %}{% if d.note %} show-note{% endif %}" data-entry="{{ d.key }}">
+  <input type="hidden" name="entry" value="{{ d.key }}">
+  <input type="hidden" name="{{ d.key }}_movement" value="{{ d.movement_id }}">
+  <header class="set-card-head">
+    <span class="mx-mob-only mx-mv-ic" aria-hidden="true">{{ d.body_part[:1] if d.body_part else '练' }}</span>
+    <span class="set-card-title">
+      <strong>{{ d.name }}</strong>
+      {% if d.body_part %}<span class="part-chip">{{ d.body_part }}</span>{% endif %}
+      {% if d.per_side %}<span class="tag" title="重量按单手 / 单侧填写">单侧</span>{% endif %}
+      <small class="muted mx-desk-only">{{ log_types.get(d.log_type, d.log_type) }}{% if d.intensity in intensities and d.intensity != 'cardio' %} · {{ intensities[d.intensity][0] }}{% endif %}</small>
+      {% if d.last and d.last.startswith('上次') and (d.log_type == 'cardio' or not d.prev) %}<span class="mx-mob-only mx-mv-sub">{{ d.last|replace('：', ' · ') }}</span>{% endif %}
+    </span>
+    <span class="set-card-actions">
+      <span class="entry-calc" id="calc-{{ d.key }}">{% if d.minutes is not none %}约 {{ d.minutes|dur or '0 分钟' }} · {{ d.kcal|num(0) }} kcal{% endif %}</span>
+      <button type="button" class="icon-btn icon-btn-danger mx-desk-only" data-remove-entry aria-label="移除这个动作" title="移除这个动作">移除</button>
+      <details class="mx-mob-only mx-more-menu act-pop">
+        <summary class="mx-more-btn" aria-label="更多操作">
+          <svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"></path></svg>
+        </summary>
+        <div class="mx-more-pop">
+          <button type="button" data-mx-toggle-note>备注</button>
+          <button type="button" class="is-danger" data-remove-entry>移除动作</button>
+        </div>
+      </details>
+    </span>
+  </header>
+  {% if d.last and not d.last.startswith('上次') %}<p class="set-card-note">{{ d.last }}</p>{% endif %}
+  {% if d.missing %}<p class="set-card-note missing-hint">这个动作还没有记录过，训练日里也没设计划，请填写各组。</p>{% endif %}
+  <div class="table-wrap">
+  <table class="set-table{% if d.log_type == 'cardio' %} is-cardio{% endif %}{% if d.log_type != 'cardio' and show_set_details %} has-details{% endif %}{% if ticks is defined and ticks %} has-ticks{% endif %}" data-log-type="{{ d.log_type }}" data-prev='{{ (d.prev or [])|tojson }}'>
+    {{ set_head(d, show_set_details) }}
+    <tbody>
+      {% for row in d.sets %}{{ set_row(d, row, loop.index, show_set_details, ticks=(ticks is defined and ticks)) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="entry-foot">
+    <button type="button" class="secondary outline small-button" data-add-set>+ 加一组</button>
+    <input type="text" name="{{ d.key }}_note" value="{{ d.note }}" maxlength="500" placeholder="备注（可选）" aria-label="备注" class="entry-note">
+  </div>
+</section>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% set folder = ("diary", "foods") %}
+{% from "partials/macros.html" import back_link %}
+{% block body_class %} page-food-sub page-foods{% endblock %}
+{% block title %}食物库 · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    <span class="kicker mx-desk-only">饮食</span>
+    <span class="mx-mob-only">{{ back_link('饮食', '/diary') }}</span>
+    <h1>食物库 <small class="muted">启用中 {{ total }} 种{% if inactive_total %} · 已停用 {{ inactive_total }} 种{% endif %}</small></h1>
+  </div>
+  <div class="page-actions">
+    {% if uncategorized_count %}
+      {% if llm_ready %}
+      <a role="button" class="secondary outline" href="/foods/categorize">AI 补分类（{{ uncategorized_count }} 个未分类）</a>
+      {% else %}
+      <button type="button" class="secondary outline" disabled title="先在设置里配置 AI 模型">AI 补分类（{{ uncategorized_count }} 个未分类）</button>
+      {% endif %}
+    {% endif %}
+    <a role="button" href="/foods/new">新建食物</a>
+    <a role="button" class="secondary outline" href="/recipes/new">新建自制菜谱</a>
+  </div>
+</div>
+{% include "partials/notice.html" %}
+
+<form class="food-filters card" hx-get="/foods/table" hx-target="#food-table" hx-swap="outerHTML"
+      hx-trigger="input changed delay:300ms from:input[name=q], change">
+  <input type="search" name="q" value="{{ fq.q }}" placeholder="搜索名称或别名" aria-label="搜索食物" autocomplete="off">
+  <select name="category" aria-label="分类" data-sheet-select>
+    <option value="">全部分类</option>
+    {% for c in food_categories %}<option value="{{ c }}" {% if fq.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    <option value="none" {% if fq.category == 'none' %}selected{% endif %}>未分类</option>
+  </select>
+  <select name="source" aria-label="来源" data-sheet-select>
+    <option value="">全部来源</option>
+    {% for key, label in source_labels.items() %}<option value="{{ key }}" {% if fq.source == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label class="inline-check"><input type="checkbox" name="favorite" value="1" {% if fq.favorite %}checked{% endif %}> 只看收藏</label>
+  <label class="inline-check"><input type="checkbox" name="inactive" value="1" {% if fq.inactive %}checked{% endif %}> 已停用的</label>
+  {% include "partials/food_filter_sort.html" %}
+</form>
+
+{% include "partials/food_table.html" %}
+<p class="page-foot">营养值均为每 100g。停用的食物不出现在搜索和快速录入里，历史记录不变。</p>
+</div>
+{% endblock %}

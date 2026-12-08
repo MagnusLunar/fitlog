@@ -1,0 +1,14 @@
+# 版本固定为测试通过时使用的版本。升级时改这里，然后跑一遍 pytest。
+starlette==1.10.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.0.57
+alembic==1.20.1
+jinja2==3.1.6
+python-multipart==0.0.33
+itsdangerous==2.2.0
+argon2-cffi==25.1.0
+httpx==0.28.1
+markdown-it-py==4.3.0
+tzdata==2026.6
+openpyxl==3.1.5
+pytest==9.2.0

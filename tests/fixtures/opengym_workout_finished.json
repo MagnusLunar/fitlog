@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "evt_x8Kq2mL0pZ9a",
+  "type": "workout.finished",
+  "createdAt": "2026-10-26T18:42:10.000Z",
+  "data": {
+    "workout": {
+      "id": "w_1729967000000",
+      "name": "Push",
+      "date": "2026-10-26",
+      "startedAt": "2026-10-26T17:30:00.000Z",
+      "endedAt": "2026-10-26T18:31:00.000Z",
+      "durationMin": 61,
+      "unit": "kg",
+      "bodyweight": 80.4,
+      "totals": { "exercises": 5, "sets": 17, "reps": 140, "volume": 8420 },
+      "exercises": [
+        { "id": "0025", "name": "barbell bench press", "sets": [
+          { "weight": 40, "reps": 10, "warmup": true },
+          { "weight": 80, "reps": 6, "rir": 2 }
+        ] }
+      ],
+      "records": [{ "id": "0025", "name": "barbell bench press" }],
+      "note": "Felt strong."
+    }
+  }
+}

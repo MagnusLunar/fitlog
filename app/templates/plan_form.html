@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import back_link, info_btn %}
+{% block body_class %} page-plan-form{% endblock %}
+{% block title %}{{ ('编辑「' ~ plan.name ~ '」') if plan else '新建计划' }} · {{ app_name }}{% endblock %}
+{% block head %}<script src="/static/js/plans-form.js?v={{ asset_v }}" defer></script>{% endblock %}
+{% block content %}
+<div class="subpage plan-form-page">
+  <div class="page-head">
+    <div>
+      {{ back_link('计划', '/plans') }}
+      <h1>{{ ('编辑计划 · ' ~ plan.name) if plan else '新建计划' }}</h1>
+    </div>
+  </div>
+  {% include "partials/notice.html" %}
+
+  <form method="post" action="{{ '/plans/' ~ plan.id if plan else '/plans' }}" id="plan-form" data-replace-history>
+    <article class="form-sec">
+      <h2><span class="b-ic" aria-hidden="true">🏷️</span>基本信息</h2>
+      <div class="grid">
+        <label>
+          <span class="fm-lbl-row">计划名称{{ info_btn('plan-name-tip', '名称说明') }}</span>
+          <input type="text" name="name" value="{{ v.name }}" maxlength="30" required
+                 placeholder="如：肩部康复训练、称体重、喝水" {% if not plan %}autofocus{% endif %}>
+          <small id="plan-name-tip" class="info-tip-panel mob-collapsible">最多 30 个字。</small>
+        </label>
+        <div class="plan-kind-col">
+          <span class="field-label fm-lbl-row">计划类型{% if not (water_exists and v.kind != 'water') %}{{ info_btn('plan-kind-tip', '计划类型说明') }}{% endif %}</span>
+          <div class="seg-switch plan-kind-switch" role="radiogroup" aria-label="计划类型">
+            <label class="seg-opt">
+              <input type="radio" name="kind" value="count" data-plan-kind{% if v.kind == 'count' %} checked{% endif %}>
+              <span>按次数打卡</span>
+            </label>
+            <label class="seg-opt{% if water_exists and v.kind != 'water' %} is-disabled{% endif %}">
+              <input type="radio" name="kind" value="water" data-plan-kind{% if v.kind == 'water' %} checked{% endif %}>
+              <span>饮水</span>
+            </label>
+          </div>
+          {% if water_exists and v.kind != 'water' %}
+          <small class="muted field-hint">已有饮水计划，饮水计划最多建一个。</small>
+          {% else %}
+          <small id="plan-kind-tip" class="muted field-hint info-tip-panel mob-collapsible">饮水计划会自动读取你的每日饮水记录和目标。</small>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="plan-field-block">
+        <span class="field-label">图标</span>
+        <div class="emoji-grid" role="radiogroup" aria-label="选择图标">
+          {% for em in emojis %}
+          <label class="emoji-opt">
+            <input type="radio" name="emoji" value="{{ em }}"{% if v.emoji == em %} checked{% endif %}>
+            <span>{{ em }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </article>
+
+    <article class="form-sec">
+      <h2><span class="b-ic" aria-hidden="true">📅</span>周期与提醒</h2>
+      <div class="plan-field-block">
+        <span class="field-label">哪些天要做</span>
+        <div class="weekday-picker" data-weekday-picker>
+          <label class="wd-chip wd-all">
+            <input type="checkbox" name="all_days" value="1" data-wd-all{% if v.weekdays == '1111111' %} checked{% endif %}>
+            <span>每天</span>
+          </label>
+          {% for name in weekday_names %}
+          <label class="wd-chip">
+            <input type="checkbox" name="weekdays" value="{{ loop.index0 }}" data-wd-day
+                   {% if v.weekdays|length == 7 and v.weekdays[loop.index0] == '1' %} checked{% endif %}>
+            <span>{{ name }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="plan-field-block">
+        <div class="fm-check-row">
+          <label class="plan-switch-row">
+            <input type="checkbox" name="remind" value="1" role="switch"{% if v.remind %} checked{% endif %}>
+            <span data-app-text="开启到点提醒">开启浏览器提醒</span>
+          </label>
+          {{ info_btn('plan-remind-tip', '提醒说明') }}
+        </div>
+        <small id="plan-remind-tip" class="muted field-hint info-tip-panel mob-collapsible" data-app-text="到设定时间点、且尚未完成或进度落后时，手机弹出通知提醒；通知上可以直接记录或稍后提醒。">到设定时间点、且尚未完成或进度落后时，浏览器弹出通知提醒。</small>
+      </div>
+    </article>
+
+    {# ---------- 打卡专属字段 ---------- #}
+    <article class="form-sec" data-kind-panel="count"{% if v.kind != 'count' %} hidden{% endif %}>
+      <h2><span class="b-ic" aria-hidden="true">✅</span>打卡时间与次数</h2>
+      <div class="plan-field-block">
+        <span class="field-label fm-lbl-row">提醒时间点 <small class="muted">（留空表示不定时）</small>{{ info_btn('plan-times-tip', '提醒时间点说明') }}</span>
+        <div class="time-list" id="count-time-list">
+          {% for t in v.times %}
+          <div class="time-row">
+            <input type="time" name="times" value="{{ t }}" aria-label="打卡时间">
+            <button type="button" class="secondary outline small-button" data-remove-time>删除</button>
+          </div>
+          {% endfor %}
+        </div>
+        <button type="button" class="secondary outline small-button plan-add-time-btn" data-add-time="count-time-list" data-time-name="times">＋ 添加时间</button>
+        <small id="plan-times-tip" class="muted block info-tip-panel mob-collapsible">设了时间点时，每天目标次数等于时间点个数（如设 12:30、20:00 就是每天 2 次）。</small>
+      </div>
+
+      <div class="plan-field-block plan-daily-row" data-daily-count-wrap>
+        <label>
+          <span class="fm-lbl-row">每天几次<span class="fm-desk-inline">（不定时才生效）</span>{{ info_btn('plan-daily-tip', '每天次数说明') }}</span>
+          <input type="number" name="daily_count" value="{{ v.daily_count }}" min="1" max="24" step="1" class="plan-num-input">
+          <small id="plan-daily-tip" class="info-tip-panel mob-collapsible">1 到 24 之间的整数，默认 1 次。</small>
+        </label>
+      </div>
+
+      {#- 任务 059 B4：打卡计划可关联记录，当天有记录就自动算完成 -#}
+      <div class="plan-field-block plan-link-row">
+        <label>
+          <span class="fm-lbl-row">自动完成{{ info_btn('plan-link-tip', '自动完成说明') }}</span>
+          <select name="link" data-sheet-select data-sheet-title="自动完成" data-plan-link{% if v.link or plan %} data-link-touched="1"{% endif %}>
+            {% for key, label in link_labels.items() %}
+            <option value="{{ key }}"{% if (v.link or '') == key %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <small id="plan-link-tip" class="muted info-tip-panel mob-collapsible">选了以后，当天记了体重（或有运动记录）这个计划就算完成，不用再手动打卡；也照样可以手动打卡。</small>
+        </label>
+      </div>
+    </article>
+
+    {# ---------- 饮水专属字段 ---------- #}
+    <article class="form-sec" data-kind-panel="water"{% if v.kind != 'water' %} hidden{% endif %}>
+      <h2><span class="b-ic water" aria-hidden="true">💧</span>饮水设置</h2>
+      <div class="grid fm-pair-grid">
+        <label>
+          <span class="fm-lbl-row">每次饮水量（ml）{{ info_btn('plan-wamt-tip', '每次饮水量说明') }}</span>
+          <input type="number" name="amount_ml" value="{{ v.amount_ml }}" min="50" max="2000" step="10" data-water-amount>
+          <small id="plan-wamt-tip" class="info-tip-panel mob-collapsible">50 到 2000 ml，用于快捷加水和通知按钮。</small>
+        </label>
+        <div class="plan-readonly-goal">
+          <span class="field-label fm-lbl-row">每日饮水目标{{ info_btn('plan-wgoal-tip', '每日饮水目标说明') }}</span>
+          <div class="goal-val num">
+            <b>{{ water_goal|num(0) }} ml</b>
+            <span class="muted">（<a href="/settings#settings-goals">在设置里改</a>）</span>
+          </div>
+          <small id="plan-wgoal-tip" class="muted info-tip-panel mob-collapsible">和饮食页、首页共用同一目标与记录。</small>
+        </div>
+      </div>
+
+      <div class="plan-field-block">
+        <span class="field-label fm-lbl-row">按时间段自动生成提醒点{{ info_btn('plan-wgen-tip', '自动生成说明') }}</span>
+        <div class="water-gen-row">
+          <label>开始 <input type="time" name="gen_start" value="{{ v.gen_start }}" data-gen-start></label>
+          <label>结束 <input type="time" name="gen_end" value="{{ v.gen_end }}" data-gen-end></label>
+          <label>次数 <input type="number" name="gen_count" value="{{ v.gen_count }}" min="1" max="24" step="1" data-gen-count></label>
+          <button type="button" class="secondary outline small-button" data-gen-water-times>按时间段生成</button>
+        </div>
+        <small id="plan-wgen-tip" class="muted info-tip-panel mob-collapsible">两端都算，等分取整到分钟；生成后可以在下面逐个修改或增删。</small>
+      </div>
+
+      <div class="plan-field-block">
+        <span class="field-label">检查时间点</span>
+        <div class="time-list" id="water-time-list">
+          {% for t in v.water_times %}
+          <div class="time-row">
+            <input type="time" name="water_times" value="{{ t }}" aria-label="饮水检查时间">
+            <button type="button" class="secondary outline small-button" data-remove-time>删除</button>
+          </div>
+          {% endfor %}
+        </div>
+        <button type="button" class="secondary outline small-button plan-add-time-btn" data-add-time="water-time-list" data-time-name="water_times">＋ 添加时间</button>
+      </div>
+
+      <div class="plan-field-block">
+        <div class="fm-check-row">
+          <label class="inline-check">
+            <input type="checkbox" name="behind_only" value="1"{% if v.behind_only %} checked{% endif %}>
+            进度落后才提醒
+          </label>
+          {{ info_btn('plan-wbehind-tip', '落后提醒说明') }}
+        </div>
+        <small id="plan-wbehind-tip" class="muted info-tip-panel mob-collapsible">到每个提醒点时，喝水量落后于 目标 × 已过提醒数 ÷ 总提醒数 才弹。</small>
+      </div>
+    </article>
+
+    <div class="form-actions save-bar">
+      <button type="submit">{{ '保存修改' if plan else '创建计划' }}</button>
+      <a role="button" class="secondary outline" href="/plans">取消</a>
+      {% if plan %}
+      <button type="submit" class="secondary outline danger-outline" formaction="/plans/{{ plan.id }}/delete" formnovalidate
+              data-confirm="会连带删除计划「{{ plan.name }}」的所有打卡和提醒记录，无法撤销。"
+              data-confirm-title="删除这个计划？" data-confirm-ok="删除" data-confirm-danger="1">删除计划</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% from "partials/macros.html" import info_btn %}
+<article id="settings-llm" class="st-sec">
+  <h2><span class="b-ic" aria-hidden="true">🤖</span>AI 模型配置{{ info_btn('st-llm-tip', 'AI 模型配置说明') }}</h2>
+  <p id="st-llm-tip" class="muted info-tip-panel mob-collapsible">兼容任何 OpenAI 接口格式的服务。AI 只用于解析输入、估算未知食物和生成分析，所有数字由程序计算。</p>
+  {% include "partials/notice.html" %}
+  {% set f = llm_form if llm_form is defined and llm_form else llm %}
+  <form hx-post="/settings/llm" hx-target="#settings-llm" hx-swap="outerHTML" autocomplete="off">
+    <label>
+      Base URL
+      <input type="url" name="base_url" value="{{ f.base_url }}" placeholder="https://api.openai.com/v1" required>
+    </label>
+    <label>
+      <span class="fm-lbl-row">API Key{{ info_btn('st-key-tip', 'API Key 说明') }}</span>
+      <input type="password" name="api_key" value="" autocomplete="new-password"
+             placeholder="{{ '已保存 ' ~ llm_key_masked ~ '，留空则不修改' if llm_key_masked else '未设置' }}">
+      <small id="st-key-tip" class="info-tip-panel mob-collapsible">
+        {% if llm_key_masked %}当前已保存：<code>{{ llm_key_masked }}</code>。出于安全考虑不显示明文。{% else %}尚未保存 API Key。{% endif %}
+      </small>
+    </label>
+    {% if llm_key_masked %}
+    <label class="inline-check">
+      <input type="checkbox" name="clear_api_key" value="1"> 清除已保存的 API Key
+    </label>
+    {% endif %}
+    <label>
+      <span class="fm-lbl-row">模型名{{ info_btn('st-model-tip', '模型名说明') }}</span>
+      <input type="text" name="model" value="{{ f.model }}" placeholder="填写服务商提供的模型名" required>
+      <small id="st-model-tip" class="info-tip-panel mob-collapsible">
+        结构化输出方式：{{ {'auto': '自动探测（首次调用时确定）', 'json_schema': 'JSON Schema（已探测到支持）',
+                          'json_object': 'JSON 模式（服务不支持 JSON Schema，已自动降级）',
+                          'prompt': '提示词约束（服务不支持 JSON 模式，已自动降级）'}.get(llm.structured_mode, llm.structured_mode) }}。
+        换了 Base URL 或模型后会重新探测。
+      </small>
+    </label>
+    <div class="button-row">
+      <button type="submit">保存 AI 模型配置</button>
+      <button type="button" class="secondary"
+              hx-post="/settings/llm/test" hx-target="#llm-test-result" hx-swap="innerHTML"
+              hx-disabled-elt="this" hx-indicator="#llm-test-busy">
+        测试连接
+      </button>
+      <button type="button" class="secondary"
+              hx-post="/settings/llm/test-vision" hx-target="#llm-test-result" hx-swap="innerHTML"
+              hx-disabled-elt="this" hx-indicator="#llm-test-busy">
+        测试识图
+      </button>
+      <span id="llm-test-busy" class="htmx-indicator" aria-busy="true">正在测试…</span>
+    </div>
+    <p id="llm-test-result" class="test-result" aria-live="polite"></p>
+  </form>
+</article>

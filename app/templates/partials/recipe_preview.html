@@ -1,0 +1,38 @@
+{% if error %}
+<p class="muted">预览：{{ error }}</p>
+{% else %}
+<table class="preview-table">
+  <thead>
+    <tr><th></th><th>重量</th><th>热量</th><th>蛋白</th><th>脂肪</th><th>碳水</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>整道菜（原料合计）</th>
+      <td>生 {{ raw_weight|num }} g</td>
+      <td>{{ totals.kcal|num(0) }} kcal</td>
+      <td>{{ totals.protein|num }} g</td>
+      <td>{{ totals.fat|num }} g</td>
+      <td>{{ totals.carbs|num }} g</td>
+    </tr>
+    {% if per100 %}
+    <tr class="result">
+      <th>熟重每 100g</th>
+      <td>熟 {{ cooked|num }} g</td>
+      <td>{{ per100.kcal|num }} kcal</td>
+      <td>{{ per100.protein|num }} g</td>
+      <td>{{ per100.fat|num }} g</td>
+      <td>{{ per100.carbs|num }} g</td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>
+{% if per100 %}
+<p class="muted">
+  熟后总重是原料生重的 {{ yield_percent|num(0) }}%。
+  {% if yield_percent > 150 %}比生重多出不少——加了水或汤的话是正常的，否则请检查是否把锅的重量算进去了。{% endif %}
+  {% if yield_percent < 40 %}比生重少很多，请检查熟后总重是否填对。{% endif %}
+</p>
+{% else %}
+<p class="muted">填入烹饪后总重，就能算出熟重每 100g 的营养值。</p>
+{% endif %}
+{% endif %}

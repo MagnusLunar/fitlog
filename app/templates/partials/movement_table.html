@@ -1,0 +1,115 @@
+{%- macro sort_head(key, label, numeric=false) -%}
+{%- set active = mq.sort == key -%}
+{%- set next_desc = (not mq.desc) if active else (key not in ('name', 'part')) -%}
+<th scope="col" class="{{ 'num' if numeric }}{{ ' sorted' if active }}"
+    {% if active %}aria-sort="{{ 'descending' if mq.desc else 'ascending' }}"{% endif %}>
+  <a href="/movements?{{ qs(sort=key, desc=next_desc, page=1) }}"
+     hx-get="/movements/table?{{ qs(sort=key, desc=next_desc, page=1) }}" hx-target="#movement-table" hx-swap="outerHTML">
+    {{ label }}{% if active %}<span class="sort-mark">{{ '↓' if mq.desc else '↑' }}</span>{% endif %}
+  </a>
+</th>
+{%- endmacro -%}
+<div id="movement-table">
+<form method="post" action="/movements/bulk" class="card food-table-card" data-replace-history>
+  <input type="hidden" name="back" value="/movements?{{ qs() }}">
+  <div class="table-toolbar">
+    <span class="muted">
+      共 {{ result.total }} 个{% if mq.sort == 'use' %} · 收藏在前，按常用排序{% else %} · 按{{ sorts[mq.sort] }}{{ '倒序' if mq.desc else '正序' }}{% endif %}
+      {% if mq.sort != 'use' %}· <a href="/movements?{{ qs(sort='use', desc=true, page=1) }}"
+         hx-get="/movements/table?{{ qs(sort='use', desc=true, page=1) }}" hx-target="#movement-table" hx-swap="outerHTML">恢复按常用</a>{% endif %}
+    </span>
+    <div class="m-list-ctrl">
+      <label class="inline-check m-check-all"><input type="checkbox" data-check-all="ids" aria-label="全选本页"> 全选</label>
+      <div class="m-sort-pills" aria-label="排序方式">
+        {% for skey, slabel in (('use', '常用'), ('name', '名称'), ('part', '部位'), ('count', '次数')) %}
+        {% set s_active = mq.sort == skey %}
+        {% set s_next = (not mq.desc) if s_active else (skey not in ('name', 'part')) %}
+        <a class="m-sort-pill{{ ' is-on' if s_active }}"
+           href="/movements?{{ qs(sort=skey, desc=s_next, page=1) }}"
+           hx-get="/movements/table?{{ qs(sort=skey, desc=s_next, page=1) }}"
+           hx-target="#movement-table" hx-swap="outerHTML">{{ slabel }}{% if s_active and skey != 'use' %}{{ '↓' if mq.desc else '↑' }}{% endif %}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <span class="bulk-bar" aria-live="polite">
+      <span class="bulk-count"></span>
+      <select name="action" aria-label="批量操作" data-sheet-select>
+        <option value="">对勾选的动作…</option>
+        {% for key, label in bulk_actions.items() %}
+        {% if not (key == 'activate' and not mq.inactive) and not (key == 'deactivate' and mq.inactive) %}
+        <option value="{{ key }}">{{ label }}</option>
+        {% endif %}
+        {% endfor %}
+      </select>
+      <select name="body_part" aria-label="设为部位" data-sheet-select>
+        <option value="">（设部位时选）</option>
+        {% for p in body_parts %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="secondary">执行</button>
+    </span>
+  </div>
+  <div class="table-wrap">
+  <table class="food-table movement-table">
+    <thead>
+      <tr>
+        <th scope="col" class="check"><input type="checkbox" data-check-all="ids" aria-label="全选本页"></th>
+        <th scope="col" class="star-col"><span class="visually-hidden">收藏</span></th>
+        {{ sort_head('name', '名称') }}
+        {{ sort_head('part', '部位') }}
+        <th scope="col">器械</th>
+        <th scope="col">记录方式</th>
+        <th scope="col">强度</th>
+        {{ sort_head('count', '使用次数', true) }}
+        {{ sort_head('last', '最近使用', true) }}
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in result.movements %}
+      <tr>
+        <td class="check"><input type="checkbox" name="ids" value="{{ m.id }}" aria-label="勾选 {{ m.name }}"></td>
+        <td class="star-col">{% include "partials/movement_star.html" %}</td>
+        <td class="name">
+          <span class="mov-name-line"><a href="/movements/{{ m.id }}">{{ m.name }}</a>
+          {% if m.source == 'ai' %}<span class="tag ai">AI 建议</span>{% elif m.source == 'custom' %}<span class="tag">自建</span>{% endif %}
+          {% if m.per_side %}<span class="tag" title="重量按单手 / 单侧填写">单侧</span>{% endif %}</span>
+          {% if m.name_en or m.aliases %}<small class="name-sub">{% if m.name_en %}<span class="m-name-en">{{ m.name_en }}</span>{% endif %}{% if m.name_en and m.aliases %}<span class="m-alias-sep"> · </span>{% endif %}{% if m.aliases %}<span class="m-alias-txt">别名：{{ m.alias_text }}</span>{% endif %}</small>{% endif %}
+          <span class="m-mov-tags">
+            <span class="part-chip">{{ m.body_part }}</span>
+            {% if m.equipment %}<span class="m-mov-chip">{{ m.equipment }}</span>{% endif %}
+            <span class="m-mov-chip">{{ log_types.get(m.log_type, m.log_type) }}</span>
+          </span>
+        </td>
+        <td><span class="part-chip">{{ m.body_part }}</span></td>
+        <td>{{ m.equipment }}</td>
+        <td>{{ log_types.get(m.log_type, m.log_type) }}</td>
+        <td>{{ intensities[m.intensity][0] if m.intensity in intensities else m.intensity }}{% if m.met is not none %} <small class="muted">MET {{ m.met|num }}</small>{% endif %}</td>
+        {% set u = result.usage.get(m.id, (0, none)) %}
+        <td class="num">{{ u[0] or '—' }}</td>
+        <td class="num muted">{% if u[1] %}{{ u[1]|md }}{% else %}—{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="empty muted">
+        {% if mq.q %}没有找到「{{ mq.q }}」。
+        <button type="submit" class="link-button" formaction="/movements/ai" name="name" value="{{ mq.q }}">让 AI 新建「{{ mq.q }}」</button>
+        或 <a href="/movements/new?name={{ mq.q|urlencode }}">手动新建</a>
+        {% else %}没有符合条件的动作。{% endif %}
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if result.pages > 1 %}
+  <nav class="pager" aria-label="翻页">
+    {% for page in range(1, result.pages + 1) %}
+    {% if page == 1 or page == result.pages or (page - result.page)|abs <= 2
+          or ((page - result.page)|abs == 3 and page in (2, result.pages - 1)) %}
+    <a href="/movements?{{ qs(page=page) }}" hx-get="/movements/table?{{ qs(page=page) }}" hx-target="#movement-table" hx-swap="outerHTML"
+       {% if page == result.page %}aria-current="page"{% endif %}>{{ page }}</a>
+    {% elif (page - result.page)|abs == 3 %}<span class="muted">…</span>{% endif %}
+    {% endfor %}
+    <span class="muted">每页 50 个</span>
+  </nav>
+  {% endif %}
+</form>
+</div>
+{% if oob %}{% include "partials/movement_filter_sort.html" %}{% endif %}

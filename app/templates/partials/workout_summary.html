@@ -1,0 +1,27 @@
+{#- 合计；预览请求时用 oob 顺带更新每个动作的"约 x 分钟 · y kcal" -#}
+<div id="workout-summary" class="workout-summary">
+  {% if result %}
+  <p class="summary-line">
+    合计：{{ wf.entries|length }} 个动作 · {{ result.work_sets }} 个正式组
+    {% if result.volume_kg %} · 训练量 {{ result.volume_kg|num(0) }} kg{% endif %}
+    · 约 {{ result.minutes|dur or '0 分钟' }} · <strong>约 {{ result.kcal|num(0) }} kcal</strong>
+    <span class="tag ai" title="按 MET 法估算，个体差异可达 ±20%">估算值</span>
+  </p>
+  <p class="muted">按体重 {{ result.weight_kg|num }} kg 计算。{% for note in result.notes %}{{ note }}{% endfor %}</p>
+  <div class="mx-save-summary">
+    <div class="mx-ss-main">{{ wf.entries|length }} 个动作 · {{ result.work_sets }} 组</div>
+    <div class="mx-ss-sub">约 {{ result.kcal|num(0) }} kcal{% if result.volume_kg %} · 训练量 {{ result.volume_kg|num(0) }} kg{% endif %}</div>
+  </div>
+  {% else %}
+  <p class="muted">还没有添加动作。在上面搜索并点选动作。</p>
+  <div class="mx-save-summary">
+    <div class="mx-ss-main">还没有动作</div>
+    <div class="mx-ss-sub">在上方添加动作开始记录</div>
+  </div>
+  {% endif %}
+</div>
+{% if oob and result %}
+{% for d in wf.entries %}{% set r = result.entries[loop.index0] %}
+<span class="entry-calc" id="calc-{{ d.key }}" hx-swap-oob="true">约 {{ r.minutes|dur or '0 分钟' }} · {{ r.kcal|num(0) }} kcal</span>
+{% endfor %}
+{% endif %}

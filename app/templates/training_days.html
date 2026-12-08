@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% set folder = ("exercise", "days") %}
+{% from "partials/macros.html" import back_link, mob_top %}
+{% block body_class %} page-ex-sub page-days{% endblock %}
+{% block title %}训练日 · {{ app_name }}{% endblock %}
+{% block content %}
+{% call mob_top('训练日', back_url='/exercise', back_label='运动', info_id='days-intro') %}
+  <a class="mx-ib" href="/exercise/days/new" aria-label="新建训练日" title="新建训练日"><svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+{% endcall %}
+<div class="subpage">
+<div class="page-head mx-desk-only">
+  <div>
+    <span class="kicker mx-desk-only">运动</span>
+    <span class="mx-mob-only">{{ back_link('运动', '/exercise') }}</span>
+    <h1>训练日</h1>
+  </div>
+  <div class="page-actions">
+    <a role="button" href="/exercise/days/new">新建训练日</a>
+  </div>
+</div>
+{% include "partials/notice.html" %}
+<p id="days-intro" class="page-intro info-tip-panel mob-collapsible">训练日是一组按顺序排列的动作，每个动作可以设定计划的组数、重量和次数。开始训练时选一个训练日，里面的动作一次加进来：各组优先带入这个动作上次的记录，从没练过的动作用计划。也可以在运动页某次训练旁点「存为训练日」。</p>
+
+{% if days %}
+<div class="day-cards" data-day-cards>
+  {% for d in days %}
+  <article class="day-card day-card-v2" data-day-id="{{ d.id }}">
+    <header class="day-card-head">
+      <div class="day-card-title">
+        <h2>{{ d.name }}</h2>
+        <p class="day-sub">{{ d.items|length }} 个动作 · {% if last_used[d.id] %}最近 {{ last_used[d.id] }}{% else %}还没练过{% endif %}</p>
+      </div>
+      <div class="drag-handle-wrap">
+        <button type="button" class="day-drag-handle" draggable="true" data-day-drag
+                title="拖动调整顺序（聚焦后也可用 ← → 键移动）"
+                aria-label="拖动调整「{{ d.name }}」顺序，聚焦后可用左右方向键移动">⠿</button>
+      </div>
+    </header>
+    <ol class="day-movements">
+      {% for item in d.items %}{% set m = item.movement %}{% set n_sets = set_count(item) %}
+      <li{% if not m.active %} class="inactive"{% endif %}>
+        <span class="dm-no">{{ loop.index }}</span>
+        <span class="dm-title">{{ m.name }}{% if not m.active %} <small class="muted">已停用</small>{% endif %}</span>
+        <span class="part-chip">{{ m.body_part }}</span>
+        <span class="dm-sets num">{% if n_sets %}{{ n_sets }} 组{% else %}未设计划{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if d.note %}<p class="day-note">{{ d.note }}</p>{% endif %}
+    <footer>
+      <a role="button" class="small-button" href="/exercise/workout/new?day={{ d.id }}">开始训练</a>
+      <a role="button" class="secondary outline small-button" href="/exercise/days/{{ d.id }}">编辑</a>
+      <form method="post" action="/exercise/days/{{ d.id }}/copy">
+        <button type="submit" class="secondary outline small-button btn-copy"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>复制</span></button>
+      </form>
+    </footer>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<article><p class="muted empty">还没有训练日。<a href="/exercise/days/new">新建一个</a>，或在运动页某次训练旁点「存为训练日」。</p></article>
+{% endif %}
+</div>
+{% endblock %}

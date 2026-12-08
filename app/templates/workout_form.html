@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% set folder = ("exercise", "workout") %}
+{% from "partials/macros.html" import back_link %}
+{% block body_class %} page-workout{% endblock %}
+{% block title %}{{ '编辑训练' if workout else '记录训练' }} · {{ app_name }}{% endblock %}
+{% block head %}<script src="/static/js/workout.js?v={{ asset_v }}" defer></script>{% endblock %}
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    {{ back_link('运动', '/exercise') }}
+    <h1>{{ '编辑训练' if workout else '记录训练' }}</h1>
+  </div>
+  <button type="button" class="mx-ib mx-info-btn" data-mx-workout-help aria-expanded="false" aria-controls="mx-workout-help" aria-label="填写说明">
+    <svg class="mx-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5M12 8h.01"></path></svg>
+  </button>
+</div>
+<article id="mx-workout-help" class="card mx-workout-help" hidden>
+  <p>总时长从开始到结束，含休息。填了的话，力量动作的用时按它调整；不填就按每组次数和休息时间估算，通常比实际少。</p>
+  <p>导入训练日会把动作按顺序加进来，各组带入上次的记录（从没练过的用训练日的计划）；已加的动作不会重复。<a href="/exercise/days">管理训练日</a></p>
+  {% if body_weight %}<p>热量按体重 {{ body_weight|num }} kg 与 MET 法估算，仅供参考。</p>{% endif %}
+</article>
+{% include "partials/notice.html" %}
+{% if workout and workout.method == 'frozen' %}
+<p class="notice warn">这是从历史记录转换来的训练，现在的热量沿用当时的计算（{{ workout.kcal|num(0) }} kcal）。保存修改后会按新算法重新计算。</p>
+{% endif %}
+
+{#- 任务 058：草稿提示条（workout.js 恢复草稿后显示） -#}
+<p class="notice info wk-draft-bar" data-wk-draft-bar hidden><span data-wk-draft-text></span> · <button type="button" class="link-button" data-wk-draft-discard>放弃</button></p>
+<form id="workout-form" method="post" data-replace-history
+      data-wk-mode="{{ 'edit' if workout else 'new' }}" data-wk-key="{{ ('edit:' ~ workout.id) if workout else ('new:' ~ wf.day) }}"{% if not workout %} data-wk-timer="1"{% endif %}
+      data-duration-warning="没填总时长：用时会按每组次数和休息时间估算，通常比实际少，热量也会偏低。仍要保存吗？" action="{{ '/exercise/workout/' ~ workout.id if workout else '/exercise/workout' }}"
+      hx-post="/exercise/workout/preview" hx-trigger="change[event.target.id!=='movement-search'] delay:300ms, input[event.target.id!=='movement-search'] delay:600ms, recalc" hx-target="#workout-summary"
+      hx-swap="outerHTML">
+  <input type="hidden" name="ticks" value="1">
+  <input type="hidden" name="timer_minutes" value="" data-wk-timer-min>
+  <article class="workout-meta form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🗓️</span>这次训练</h2>
+    <div class="grid">
+      <label class="mx-pill-date">
+        <span class="mx-desk-only">日期</span>
+        <span class="mx-mob-only mx-pill-ui">
+          <svg class="mx-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"></path></svg>
+          <span data-mx-date-text>{{ wf.day }}</span>
+        </span>
+        <input type="date" name="date" value="{{ wf.day }}" max="{{ today.isoformat() }}" required>
+      </label>
+      <label class="duration-field mx-pill-dur{{ ' is-empty' if not wf.duration }}">
+        <span class="mx-desk-only">总时长（分钟） <span class="tag recipe">建议填</span></span>
+        <span class="mx-mob-only mx-pill-ic" aria-hidden="true"><svg class="mx-i-sm" viewBox="0 0 24 24"><path d="M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 9v4l2.5 1.5M10 3h4"></path></svg></span>
+        <input type="number" name="duration" value="{{ wf.duration }}" inputmode="numeric" step="1" min="1" max="600" placeholder="从开始到结束，含休息">
+        <span class="mx-mob-only mx-dur-ph" aria-hidden="true">时长 ?</span>
+        <span class="mx-mob-only mx-dur-unit" aria-hidden="true">分</span>
+        {#- 自动计时（只在新建时）：没手动填时长时，药丸显示已用时间，保存时用它做时长 -#}
+        <span class="wk-timer" data-wk-timer-text hidden aria-live="off"></span>
+      </label>
+      <label class="mx-pill-name">
+        <span class="mx-desk-only">名称（可选）</span>
+        <span class="mx-mob-only mx-pill-ic" aria-hidden="true"><svg class="mx-i-sm" viewBox="0 0 24 24"><path d="M5 19h4L19 9l-4-4L5 15zM13 7l4 4"></path></svg></span>
+        <input type="text" name="name" value="{{ wf.name }}" maxlength="120" placeholder="默认按部位，如「胸、肩训练」">
+      </label>
+    </div>
+    {% include "partials/workout_duration_hint.html" %}
+    <small class="block">总时长从开始到结束，含休息。填了的话，力量动作的用时按它调整；不填就按每组次数和休息时间估算，通常比实际少。</small>
+  </article>
+
+  {% if training_days %}
+  <article class="template-picker form-sec">
+    <h2><span class="b-ic" aria-hidden="true">📋</span>从训练日导入</h2>
+    <div class="template-body">
+      <div class="chip-row">
+        <span class="mx-mob-only mx-imp-lbl">导入</span>
+        {% for t in training_days %}
+        <button type="button" class="chip" hx-get="/exercise/workout/template?id={{ t.id }}" hx-include="#workout-form"
+                hx-target="#workout-entries" hx-swap="beforeend">{{ t.name }} <small>{{ t.items|length }}<span class="mx-desk-only"> 个动作</span></small></button>
+        {% endfor %}
+      </div>
+      <small class="block">把训练日里的动作按顺序加进来，各组带入上次的记录（从没练过的用训练日的计划）；已加的动作不会重复。<a class="manage-link" href="/exercise/days">管理训练日</a></small>
+      <p id="template-notice" class="notice ok template-notice"{% if not template_notice %} hidden{% endif %}>{{ template_notice or '' }}</p>
+    </div>
+  </article>
+  {% else %}
+  <p class="muted template-empty">可以把常练的动作组合存成训练日（如胸部日、背部日），下次一键导入。<a href="/exercise/days/new">新建训练日</a></p>
+  {% endif %}
+
+  <div id="workout-entries" class="workout-entries">
+    {% for d in wf.entries %}{% include "partials/workout_entry.html" %}{% endfor %}
+  </div>
+
+  <article class="movement-picker">
+    <label for="movement-search"><span class="b-ic" aria-hidden="true">＋</span>添加动作</label>
+    <div class="mx-search-box">
+      <span class="mx-mob-only mx-search-ph" aria-hidden="true">
+        <svg class="mx-i-sm" viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"></path></svg>
+        <span>添加动作</span>
+      </span>
+      <input type="search" id="movement-search" name="q" placeholder="搜索动作（中文、英文或别名），收藏的在最前" autocomplete="off"
+             hx-get="/exercise/workout/pick" hx-trigger="input changed delay:200ms, focus" hx-target="#pick-results"
+             hx-swap="innerHTML" hx-sync="this:replace">
+    </div>
+    <div id="pick-results" class="pick-results"></div>
+  </article>
+
+  <article class="workout-total">
+    <p class="wk-done-line"><strong data-wk-done-count>0 / 0</strong> 组已完成 <small class="muted">· 只保存打了 ✓ 的组</small></p>
+    {% include "partials/workout_summary.html" %}
+    <div class="form-actions">
+      <button type="submit" data-save>{{ '保存修改' if workout else '保存训练' }}</button>
+      <a role="button" class="secondary outline" href="/exercise{% if workout %}?day={{ workout.local_date.isoformat() }}{% endif %}">取消</a>
+    </div>
+  </article>
+</form>
+</div>
+{% endblock %}

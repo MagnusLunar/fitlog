@@ -1,0 +1,33 @@
+{#- 首页摘要卡用的 inline SVG 迷你图（折线 / 柱状 / 双向能量差）。坐标由 services/dashboard.py 算好。 -#}
+{%- macro spark_line(svg) -%}
+{%- if svg -%}
+<svg class="mini-svg" viewBox="0 0 {{ svg.w }} {{ svg.h }}" preserveAspectRatio="none" aria-hidden="true">
+  {%- if svg.area %}<polygon points="{{ svg.area }}" fill="{{ svg.fill }}" />{% endif -%}
+  <polyline points="{{ svg.points }}" fill="none" stroke="{{ svg.color }}" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro spark_bars(svg) -%}
+{%- if svg -%}
+<svg class="mini-svg" viewBox="0 0 {{ svg.w }} {{ svg.h }}" preserveAspectRatio="none" aria-hidden="true">
+  {%- for b in svg.bars -%}
+  <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" />
+  {%- endfor -%}
+  {%- if svg.ref_y is not none -%}
+  <line x1="0" y1="{{ svg.ref_y }}" x2="{{ svg.w }}" y2="{{ svg.ref_y }}" stroke="var(--ink2)" stroke-width="1.2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" />
+  {%- endif -%}
+</svg>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro spark_balance(svg) -%}
+{%- if svg -%}
+<svg class="mini-svg" viewBox="0 0 {{ svg.w }} {{ svg.h }}" preserveAspectRatio="none" aria-hidden="true">
+  <line x1="0" y1="{{ svg.zero_y }}" x2="{{ svg.w }}" y2="{{ svg.zero_y }}" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke" />
+  {%- for b in svg.bars -%}
+  <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" />
+  {%- endfor -%}
+</svg>
+{%- endif -%}
+{%- endmacro -%}

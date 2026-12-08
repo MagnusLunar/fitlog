@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set folder = ("exercise", "days") %}
+{% from "partials/macros.html" import back_link, info_btn %}
+{% block body_class %} page-ex-sub page-day-form{% endblock %}
+{% block title %}{{ day.name if day else '新建训练日' }} · {{ app_name }}{% endblock %}
+{% block head %}<script src="/static/js/training_day.js?v={{ asset_v }}" defer></script>{% endblock %}
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    {{ back_link('训练日', '/exercise/days') }}
+    <h1>{{ day.name if day else '新建训练日' }}</h1>
+  </div>
+</div>
+{% include "partials/notice.html" %}
+
+<form method="post" action="{{ '/exercise/days/' ~ day.id if day else '/exercise/days' }}" id="day-form" data-replace-history>
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🏷️</span>基本信息</h2>
+    <div class="grid fm-pair-grid">
+      <label><span class="fm-lbl-row">名称{% if not day %}{{ info_btn('day-name-tip', '名称说明') }}{% endif %}</span>
+        <input type="text" name="name" value="{{ v.name }}" maxlength="40" required placeholder="如 胸部日、推日、上肢 A" {% if not day %}autofocus{% endif %}>
+        {% if not day %}<small id="day-name-tip" class="info-tip-panel mob-collapsible">名称已存在时会自动加序号。</small>{% endif %}
+      </label>
+      <label>备注（可选）
+        <input type="text" name="note" value="{{ v.note }}" maxlength="500" placeholder="如 周一、周四">
+      </label>
+    </div>
+  </article>
+
+  <div class="sec-title">
+    <h2><span class="b-ic" aria-hidden="true">🏋️</span><span>动作{{ info_btn('day-items-tip', '训练日动作说明') }}</span> <small id="day-items-tip" class="muted info-tip-panel mob-collapsible">按训练顺序排列。导入时各组优先带入每个动作上次的记录，从没练过的动作用这里的计划</small></h2>
+  </div>
+  <ol id="day-items" class="day-items">{% for it in items %}{% include "partials/training_day_item.html" %}{% endfor %}</ol>
+  <p class="muted day-items-empty card">还没有动作，在下面搜索添加。</p>
+
+  <article class="movement-picker">
+    <label for="movement-search"><span class="b-ic" aria-hidden="true">＋</span>添加动作</label>
+    <input type="search" id="movement-search" name="q" placeholder="搜索动作（中文、英文或别名），收藏的在最前" autocomplete="off"
+           hx-get="/exercise/workout/pick?mode=day" hx-trigger="input changed delay:200ms, focus" hx-target="#pick-results"
+           hx-swap="innerHTML" hx-sync="this:replace">
+    <div id="pick-results" class="pick-results"></div>
+  </article>
+
+  <div class="form-actions save-bar">
+    <button type="submit">{{ '保存修改' if day else '保存训练日' }}</button>
+    <a role="button" class="secondary outline" href="/exercise/days">取消</a>
+    {% if day %}
+    <button type="submit" class="secondary outline danger-outline" formaction="/exercise/days/{{ day.id }}/delete" formnovalidate
+            data-confirm="将删除训练日「{{ day.name }}」，已记录的训练不受影响。"
+            data-confirm-title="删除这个训练日？" data-confirm-ok="删除" data-confirm-danger="1">删除训练日</button>
+    {% endif %}
+  </div>
+</form>
+</div>
+{% endblock %}

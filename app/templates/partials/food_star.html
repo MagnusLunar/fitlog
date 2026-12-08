@@ -1,0 +1,3 @@
+<button type="button" class="star{{ ' on' if f.favorite }}" hx-post="/foods/{{ f.id }}/favorite" hx-swap="outerHTML"
+        aria-pressed="{{ 'true' if f.favorite else 'false' }}" title="{{ '取消收藏' if f.favorite else '收藏' }}"
+        aria-label="{{ '取消收藏' if f.favorite else '收藏' }} {{ f.name }}">{{ '★' if f.favorite else '☆' }}</button>

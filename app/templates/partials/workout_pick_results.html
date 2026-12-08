@@ -1,0 +1,15 @@
+{% for m in movements %}
+{% if mode == 'day' %}
+<button type="button" class="pick" hx-get="/exercise/days/item?movement_id={{ m.id }}" hx-target="#day-items"
+        hx-swap="beforeend" data-picked>
+{% else %}
+<button type="button" class="pick" hx-get="/exercise/workout/entry?movement_id={{ m.id }}" hx-target="#workout-entries"
+        hx-swap="beforeend" data-picked>
+{% endif %}
+  {% if m.favorite %}<span class="star on" aria-hidden="true">★</span>{% endif %}
+  <strong>{{ m.name }}</strong> <small class="muted">{{ m.body_part }} · {{ log_types.get(m.log_type, m.log_type) }}{% if m.name_en %} · {{ m.name_en }}{% endif %}</small>
+</button>
+{% else %}
+<p class="muted pick-empty">没有找到「{{ q }}」。可以到 <a href="/movements?q={{ q|urlencode }}" target="_blank">动作库</a> 用 AI 新建，建好后回来再搜。</p>
+{% endfor %}
+{% if more %}<p class="muted pick-more">还有 {{ more }} 个动作没列出，继续输入缩小范围。</p>{% endif %}

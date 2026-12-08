@@ -1,0 +1,3 @@
+<span class="r-desk-only">{{ today.month }} 月 {{ today.day }} 日 {{ today|weekday }}
+  {%- if today_view.has_plans %} · 今天完成 {{ today_view.completed_total }} / {{ today_view.scheduled_total }}{% endif %}</span><span class="r-mob-only">{{ today.month }}/{{ today.day }} {{ today|weekday }}
+  {%- if today_view.has_plans %} · {{ today_view.completed_total }}/{{ today_view.scheduled_total }}{% endif %}</span>

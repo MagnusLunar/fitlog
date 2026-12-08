@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  任务 054：安卓 12+ 系统启动图的图标，要和 LoadingScreen 里的 96dp 橙色圆一模一样、位置一样（窗口正中）。
+
+  系统对「带图标背景」的图标的规定：画布 240dp，可见区域是正中直径 160dp 的圆。
+  所以这里画布取 240×240dp（viewport 240×240，1 单位 = 1dp），画布中心 (120,120) 就是窗口正中，
+  在中心画一个半径 48 的实心圆，直径 96dp = LoadingScreen 的圆（96 < 160，完全在可见区域内）。
+  火焰：原路径在 108 坐标系里，是给「72 单位的可见圆」设计的。现在圆是 96dp，放大 96/72 = 4/3，
+  并把原来的中心 (54,54) 对到 (120,120)：缩放围绕 (54,54)，再平移 120 - 54 = 66。
+  values-v31/themes.xml 里把 windowSplashScreenIconBackgroundColor 设成 #F6EEE6（和窗口背景同色，看不见），
+  目的是让系统一定按上面「带图标背景」的规则（240dp 画布 / 160dp 可见圆）处理；
+  如果不设，系统可能改按「无背景」规则（288dp / 192dp），圆会被放大约 1.2 倍。160dp 的背景圆和窗口同色，不会被看到。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <path
+        android:fillColor="#E98A4F"
+        android:pathData="M72,120a48,48 0 1,0 96,0a48,48 0 1,0 -96,0z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="1.3333334"
+        android:scaleY="1.3333334"
+        android:translateX="66"
+        android:translateY="66">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54 27C58.5 39.5 72 46 72 62A18 18 0 0 1 36 62C36 54.5 39.5 49.5 44 46C45 52 47.5 55 51 56.5C49 46.5 49 37 54 27Z M54 55C57.5 60.5 62.5 63 62.5 69A8.5 8.5 0 0 1 45.5 69C45.5 63.5 50.5 60.5 54 55Z" />
+    </group>
+</vector>

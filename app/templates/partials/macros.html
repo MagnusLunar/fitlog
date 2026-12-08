@@ -1,0 +1,136 @@
+{# 子页面顶部的「‹ 返回」链接（参考 Apple 健康 / iOS 设置）。
+   点击时若来源页同源且路径与回退地址一致，则走 history.back() 保留搜索/筛选/滚动位置，否则跳 href。 #}
+{% macro back_link(label, href) %}
+<a class="back-link" href="{{ href }}" data-back-href="{{ href }}"><span class="back-chevron" aria-hidden="true">‹</span><span>{{ label }}</span></a>
+{% endmacro %}
+
+{# 手机端通用 ⓘ 说明折叠按钮（电脑端隐藏；点击切换目标元素的 data-info-open） #}
+{# 任务 057：在手机和电脑上都显示的 ⓘ（info_btn 只在手机显示）；说明文字放在 data-info-hidden 的面板里，点开 / 收起 #}
+{% macro info_pop(target_id, label='查看说明') %}
+<button type="button" class="info-btn" data-info-toggle="{{ target_id }}" aria-expanded="false" aria-controls="{{ target_id }}" aria-label="{{ label }}"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><path d="M10 9v5M10 6.2h.01"></path></svg></button>
+{% endmacro %}
+{% macro info_btn(target_id, label='查看说明') %}
+<button type="button" class="info-btn mob-only" data-info-toggle="{{ target_id }}" aria-expanded="false" aria-controls="{{ target_id }}" aria-label="{{ label }}"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><path d="M10 9v5M10 6.2h.01"></path></svg></button>
+{% endmacro %}
+
+{# 食物选择器：输入关键字 → 列出匹配的食物 → 点选后把 id 写进隐藏字段。
+   post_url 不为空时，点选后立即把 food_id POST 到该地址（用于"换食物"）。 #}
+{% macro food_picker(name="food_id", value="", label="", placeholder="搜索食物", exclude=none, post_url=none, autofocus=false, aux_name=none, aux_value="", qty_sheet=false) %}
+<div class="food-picker" {% if post_url %}data-post-url="{{ post_url }}"{% endif %}{% if qty_sheet %} data-qty-sheet="1"{% endif %}>
+  <input type="hidden" class="picker-value" name="{{ name }}" value="{{ value }}">
+  {% if aux_name %}<input type="hidden" class="picker-aux" name="{{ aux_name }}" value="{{ aux_value }}">{% endif %}
+  <input type="search" class="picker-search" name="q" value="{{ label }}" placeholder="{{ placeholder }}"
+         autocomplete="off" aria-label="{{ placeholder }}" {% if autofocus %}data-autofocus{% endif %}
+         hx-get="/foods/pick{% if exclude %}?exclude={{ exclude }}{% endif %}"
+         hx-trigger="input changed delay:200ms, focus" hx-target="next .picker-results" hx-swap="innerHTML">
+  <div class="picker-results"></div>
+</div>
+{% endmacro %}
+
+{# 每 100g 营养值的一组输入框。prefix 用于同一个表单里有多组的情况（快速录入的确认卡片）。 #}
+{% macro per100_fields(v, prefix="") %}
+<div class="grid nutri-grid">
+  <label class="nutri-field">
+    <span class="nutri-lbl">热量<span class="nutri-lbl-u">（kcal）</span></span>
+    <span class="nutri-in-wrap">
+      <input type="number" name="{{ prefix }}kcal" inputmode="decimal" step="0.01" min="0" max="900" value="{{ v.kcal|num(2) }}" required>
+      <span class="nutri-in-u is-kcal" aria-hidden="true">kcal</span>
+    </span>
+  </label>
+  <label class="nutri-field">
+    <span class="nutri-lbl">蛋白质<span class="nutri-lbl-u">（g）</span></span>
+    <span class="nutri-in-wrap">
+      <input type="number" name="{{ prefix }}protein" inputmode="decimal" step="0.01" min="0" max="100" value="{{ v.protein|num(2) }}" required>
+      <span class="nutri-in-u" aria-hidden="true">g</span>
+    </span>
+  </label>
+  <label class="nutri-field">
+    <span class="nutri-lbl">脂肪<span class="nutri-lbl-u">（g）</span></span>
+    <span class="nutri-in-wrap">
+      <input type="number" name="{{ prefix }}fat" inputmode="decimal" step="0.01" min="0" max="100" value="{{ v.fat|num(2) }}" required>
+      <span class="nutri-in-u" aria-hidden="true">g</span>
+    </span>
+  </label>
+  <label class="nutri-field">
+    <span class="nutri-lbl">碳水<span class="nutri-lbl-u">（g）</span></span>
+    <span class="nutri-in-wrap">
+      <input type="number" name="{{ prefix }}carbs" inputmode="decimal" step="0.01" min="0" max="100" value="{{ v.carbs|num(2) }}" required>
+      <span class="nutri-in-u" aria-hidden="true">g</span>
+    </span>
+  </label>
+</div>
+<div class="grid nutri-grid">
+  <label class="nutri-field">
+    <span class="nutri-lbl">膳食纤维<span class="nutri-lbl-u">（g，可选）</span><span class="nutri-lbl-opt">可选</span></span>
+    <span class="nutri-in-wrap">
+      <input type="number" name="{{ prefix }}fiber" inputmode="decimal" step="0.01" min="0" max="100" value="{{ v.fiber|num(2) }}">
+      <span class="nutri-in-u" aria-hidden="true">g</span>
+    </span>
+  </label>
+  <label class="nutri-field">
+    <span class="nutri-lbl">糖<span class="nutri-lbl-u">（g，可选）</span><span class="nutri-lbl-opt">可选</span></span>
+    <span class="nutri-in-wrap">
+      <input type="number" name="{{ prefix }}sugar" inputmode="decimal" step="0.01" min="0" max="100" value="{{ v.sugar|num(2) }}">
+      <span class="nutri-in-u" aria-hidden="true">g</span>
+    </span>
+  </label>
+  <label class="nutri-field">
+    <span class="nutri-lbl">钠<span class="nutri-lbl-u">（mg，可选）</span><span class="nutri-lbl-opt">可选</span></span>
+    <span class="nutri-in-wrap">
+      <input type="number" name="{{ prefix }}sodium_mg" inputmode="decimal" step="0.1" min="0" max="40000" value="{{ v.sodium_mg|num(1) }}">
+      <span class="nutri-in-u is-mg" aria-hidden="true">mg</span>
+    </span>
+  </label>
+</div>
+{% endmacro %}
+
+{# 饮品含水量设置：勾选后填写每 100g 计入饮水的毫升数（1～100）。 #}
+{% macro drink_field(v, prefix="", ai_hint=false) %}
+{% set is_drink = (v.is_drink if v.is_drink is defined else false) or (v.drink_water_pct is defined and v.drink_water_pct is not none and v.drink_water_pct != '') %}
+<div class="drink-field" data-drink-group>
+  <label class="inline-check drink-check">
+    <input type="checkbox" name="{{ prefix }}is_drink" value="1" data-drink-toggle {% if is_drink %}checked{% endif %}>
+    饮品，计入饮水{% if ai_hint and is_drink %}<small class="muted">（AI 建议）</small>{% endif %}
+  </label>
+  <label class="drink-pct-wrap{{ ' is-disabled' if not is_drink }}">
+    <span class="muted">每 100g 计入</span>
+    <input type="number" name="{{ prefix }}drink_water_pct" inputmode="decimal" step="1" min="1" max="100"
+           value="{{ v.drink_water_pct|num(1) }}" placeholder="90"
+           aria-label="每 100g 计入饮水量（毫升）" data-drink-pct {% if not is_drink %}disabled{% endif %}>
+    <span class="muted">ml</span>
+  </label>
+</div>
+{% endmacro %}
+
+{% macro food_tags(food, detail=false) %}
+{% if food.state != 'na' %}<span class="tag">{{ state_labels[food.state] }}</span>{% endif %}
+{% if food.source == 'ai' %}
+  {% if detail %}<span class="tag ai" title="这个食物的数值由 AI 估算，可能不准。对照包装或可靠资料核对后，勾选下面的「已核对」。">AI 估算 · 未核对</span>
+  {% else %}<span class="tag ai" title="数值由 AI 估算，建议核对">AI 估算</span>{% endif %}
+{% endif %}
+{% if food.source == 'recipe' %}<span class="tag recipe">自制菜谱</span>{% endif %}
+{% if food.source == 'shikaka' and detail %}
+  <span class="tag shikaka" title="这个食物是从食卡卡导入的，数值没有核对过。有配料表的可以照着改；没有的可以用页面下方的「AI 重新估算」。">食卡卡 · 未核对</span>
+{% endif %}
+{% if not food.active %}<span class="tag off">已停用</span>{% endif %}
+{% endmacro %}
+
+{% macro macros_line(n) -%}
+{{ n.kcal|num(0) }} kcal · 蛋白 {{ n.protein|num }} · 脂肪 {{ n.fat|num }} · 碳水 {{ n.carbs|num }}
+{%- endmacro %}
+
+{# 手机端统一紧凑顶栏（≤640px 才显示，电脑端隐藏）：左边可选「‹」返回，标题 + 小字副标题，右边是圆形图标按钮（用 {% call %} 传入）。
+   info（说明文字）或 info_id（页面里已有说明段落的 id）不为空时标题旁出现 ⓘ，点开显示说明（原来写在页头下面的说明段落收进这里）。 #}
+{% macro mob_top(title, sub='', back_url=none, back_label='', info='', info_id='') %}
+{% set tip_id = info_id or ('mt-tip' if info else '') %}
+<header class="mx-top mt-top{{ ' has-back' if back_url }}">
+  {% if back_url %}<a class="mx-back" href="{{ back_url }}" data-back-href="{{ back_url }}" aria-label="返回{{ back_label }}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"></path></svg></a>{% endif %}
+  <div class="mx-top-title">
+    <h1>{{ title }}</h1>
+    {% if sub %}<span class="mx-top-sub">{{ sub }}</span>{% endif %}
+    {% if tip_id %}{{ info_btn(tip_id, '查看说明') }}{% endif %}
+  </div>
+  <div class="mx-top-acts">{% if caller %}{{ caller() }}{% endif %}</div>
+</header>
+{% if info %}<p id="{{ tip_id }}" class="info-tip-panel mob-collapsible mx-top-tip">{{ info }}</p>{% endif %}
+{% endmacro %}

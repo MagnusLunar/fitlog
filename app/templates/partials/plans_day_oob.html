@@ -1,0 +1,12 @@
+{% include "partials/plans_day_card.html" %}
+{% set oob = true %}
+{% if cal %}
+{% include "partials/plans_calendar.html" %}
+{% endif %}
+{% include "partials/plans_list.html" %}
+{% if is_today %}
+{% include "partials/plans_today.html" %}
+<div id="plans-head-sub" class="plans-sub" hx-swap-oob="outerHTML">
+  {% include "partials/plans_head_sub.html" %}
+</div>
+{% endif %}

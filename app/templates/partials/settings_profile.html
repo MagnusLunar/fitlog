@@ -1,0 +1,39 @@
+{% from "partials/macros.html" import info_btn %}
+<article id="settings-profile" class="st-sec">
+  <h2><span class="b-ic" aria-hidden="true">👤</span>个人资料{{ info_btn('st-profile-tip', '个人资料说明') }}</h2>
+  <p id="st-profile-tip" class="muted info-tip-panel mob-collapsible">用于计算基础代谢（Mifflin-St Jeor 公式）和每日总消耗。</p>
+  {% include "partials/notice.html" %}
+  <form hx-post="/settings/profile" hx-target="#settings-profile" hx-swap="outerHTML">
+    <div class="grid st-grid-3">
+      <label>
+        性别
+        <select name="sex" data-sheet-select data-sheet-title="选择性别">
+          <option value="">未填写</option>
+          {% for key, label in sex_labels.items() %}
+          <option value="{{ key }}" {% if profile.sex == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        出生年份
+        <input type="number" name="birth_year" inputmode="numeric" min="{{ this_year - 110 }}" max="{{ this_year - 5 }}"
+               value="{{ profile.birth_year if profile.birth_year else '' }}" placeholder="如 1990">
+      </label>
+      <label>
+        身高（cm）
+        <input type="number" name="height_cm" inputmode="decimal" step="0.1" min="80" max="250"
+               value="{{ profile.height_cm|num }}" placeholder="如 175">
+      </label>
+    </div>
+    <label>
+      <span class="fm-lbl-row">活动水平{{ info_btn('st-activity-tip', '活动水平说明') }}</span>
+      <select name="activity" data-sheet-select data-sheet-title="选择活动水平">
+        {% for key, label, factor in activity_options %}
+        <option value="{{ key }}" {% if profile.activity == key %}selected{% endif %}>{{ label }} · 系数 {{ factor }}</option>
+        {% endfor %}
+      </select>
+      <small id="st-activity-tip" class="info-tip-panel mob-collapsible">训练消耗会单独记录并另外相加，所以这里请按<strong>不含训练</strong>的日常活动来选，避免重复计算。</small>
+    </label>
+    <button type="submit">保存个人资料</button>
+  </form>
+</article>

@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% set folder = ("exercise", "movements") %}
+{% from "partials/macros.html" import back_link, info_btn %}
+{% block body_class %} page-ex-sub page-movement-form{% endblock %}
+{% block title %}{{ movement.name if movement else '新建动作' }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="subpage">
+<div class="page-head">
+  <div>
+    {{ back_link('动作库', '/movements') }}
+    <h1 class="title-with-tags">
+      {% if movement %}{% set m = movement %}{% include "partials/movement_star.html" %} {{ movement.name }}
+      {% if movement.source == 'ai' %}<span class="tag ai">AI 建议</span>{% elif movement.source == 'custom' %}<span class="tag">自建</span>{% else %}<span class="tag">内置</span>{% endif %}
+      {% if movement.name_en %}<small class="muted">{{ movement.name_en }}</small>{% endif %}
+      {% else %}新建动作{% endif %}
+    </h1>
+  </div>
+</div>
+{% include "partials/notice.html" %}
+
+{% if movement and not movement.active %}
+<p class="notice warn">这个动作已停用：选择动作时不会出现它。需要时在页面下方重新启用。</p>
+{% endif %}
+{% if not movement and not ai_suggested %}
+<article class="form-sec ai-fill">
+  <h2><span class="b-ic" aria-hidden="true">✨</span><span>让 AI 填写{{ info_btn('mov-ai-tip', 'AI 填写说明') }}</span></h2>
+  <div>
+    <form method="post" action="/movements/ai" class="ai-new inline-form" data-replace-history>
+      <input type="text" name="name" value="{{ v.name }}" maxlength="60" placeholder="输入动作名，让 AI 填好下面的分类" aria-label="动作名称">
+      <button type="submit" class="secondary">让 AI 填写</button>
+    </form>
+    <small id="mov-ai-tip" class="block info-tip-panel mob-collapsible">也可以跳过，直接在下面手动填写。</small>
+  </div>
+</article>
+{% endif %}
+
+<form method="post" action="{{ '/movements/' ~ movement.id if movement else '/movements' }}" class="movement-form" data-replace-history>
+  {% if ai_suggested %}<input type="hidden" name="ai_suggested" value="1">{% endif %}
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🏷️</span>基本信息</h2>
+    <div class="grid">
+      <label>
+        <span class="fm-lbl-row">名称{% if not movement %}{{ info_btn('mov-name-tip', '名称说明') }}{% endif %}</span>
+        <input type="text" name="name" value="{{ v.name }}" maxlength="60" required {% if not movement and not ai_suggested %}autofocus{% endif %}>
+        {% if not movement %}<small id="mov-name-tip" class="info-tip-panel mob-collapsible">名称已存在时会自动加序号，如「杠铃深蹲 2」。</small>{% endif %}
+      </label>
+      <label>
+        英文名（可选）
+        <input type="text" name="name_en" value="{{ v.name_en }}" maxlength="100" placeholder="如 Barbell Back Squat">
+      </label>
+    </div>
+    <label>
+      <span class="fm-lbl-row">别名（可选）{{ info_btn('mov-alias-tip', '别名说明') }}</span>
+      <input type="text" name="aliases" value="{{ v.aliases }}" placeholder="用顿号或逗号分隔，如：深蹲、后蹲">
+      <small id="mov-alias-tip" class="info-tip-panel mob-collapsible">搜索时名称、英文名和别名都会用来匹配。</small>
+    </label>
+    <label>
+      备注（可选）
+      <input type="text" name="note" value="{{ v.note }}" maxlength="2000" placeholder="如：座椅高度、握法">
+    </label>
+  </article>
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🧭</span>分类与记录方式</h2>
+    <div class="grid">
+      <div class="fm-pair-row">
+        <label>
+          部位
+          <select name="body_part" required data-sheet-select data-sheet-title="选择部位">
+            <option value="">请选择</option>
+            {% for p in body_parts %}<option value="{{ p }}" {% if v.body_part == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>
+          器械
+          <select name="equipment" required data-sheet-select data-sheet-title="选择器械">
+            <option value="">请选择</option>
+            {% for e in equipment_list %}<option value="{{ e }}" {% if v.equipment == e %}selected{% endif %}>{{ e }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>
+        <span class="fm-lbl-row">记录方式{{ info_btn('mov-logtype-tip', '记录方式说明') }}</span>
+        <select name="log_type" required data-sheet-select data-sheet-title="选择记录方式">
+          {% for key, label in log_types.items() %}<option value="{{ key }}" {% if v.log_type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <ul id="mov-logtype-tip" class="hint-list info-tip-panel mob-collapsible">
+      {% for key, label in log_types.items() %}<li><strong>{{ label }}</strong>：{{ log_type_hints[key] }}</li>{% endfor %}
+    </ul>
+    <div class="fm-check-row">
+      <label class="inline-check">
+        <input type="checkbox" name="per_side" value="1" {% if v.per_side %}checked{% endif %}> 重量按单手 / 单侧填写
+      </label>
+      {{ info_btn('mov-perside-tip', '单侧重量说明') }}
+    </div>
+    <small id="mov-perside-tip" class="block info-tip-panel mob-collapsible">如哑铃推胸填一只哑铃的重量。计算训练量时按两侧合计。</small>
+  </article>
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">🔥</span>热量估算</h2>
+    <div class="grid fm-pair-grid">
+      <label>
+        <span class="fm-lbl-row">强度分档{{ info_btn('mov-int-tip', '强度分档说明') }}</span>
+        <select name="intensity" required data-sheet-select data-sheet-title="选择强度分档">
+          <option value="">请选择</option>
+          {% for key, (label, met) in intensities.items() %}
+          <option value="{{ key }}" {% if v.intensity == key %}selected{% endif %}>{{ label }}{% if met %} · MET {{ met }}{% endif %}</option>
+          {% endfor %}
+        </select>
+        <small id="mov-int-tip" class="info-tip-panel mob-collapsible">估算热量用：消耗 = MET × 体重 × 时长。</small>
+      </label>
+      <label>
+        <span class="fm-lbl-row">指定 MET（可选）{{ info_btn('mov-met-tip', '指定 MET 说明') }}</span>
+        <input type="number" name="met" value="{{ v.met }}" inputmode="decimal" step="0.1" min="1" max="20" placeholder="有氧动作必填，如快走 4.3">
+        <small id="mov-met-tip" class="info-tip-panel mob-collapsible">填了就不按分档。有氧动作填了速度时按速度计算。</small>
+      </label>
+    </div>
+  </article>
+
+  <article class="form-sec">
+    <h2><span class="b-ic" aria-hidden="true">💪</span>肌群</h2>
+    <div>
+      <fieldset class="muscle-pick">
+        <legend>主要肌群{{ info_btn('mov-pm-tip', '主要肌群说明') }} <small id="mov-pm-tip" class="muted info-tip-panel mob-collapsible">训练评估按它统计每周组数（每组计 1 组）</small></legend>
+        {% for code, label in muscles.items() %}
+        <label class="muscle-chip"><input type="checkbox" name="primary_muscles" value="{{ code }}" {% if code in v.primary_muscles %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </fieldset>
+      <fieldset class="muscle-pick secondary-muscles">
+        <legend>次要肌群{{ info_btn('mov-sm-tip', '次要肌群说明') }} <small id="mov-sm-tip" class="muted info-tip-panel mob-collapsible">每组计 0.5 组；可不选</small></legend>
+        {% for code, label in muscles.items() %}
+        <label class="muscle-chip"><input type="checkbox" name="secondary_muscles" value="{{ code }}" {% if code in v.secondary_muscles %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </fieldset>
+    </div>
+  </article>
+
+  <div class="save-bar card">
+    <div class="save-buttons">
+      <button type="submit">{{ '保存' if movement else '添加到动作库' }}</button>
+    </div>
+  </div>
+</form>
+
+{% if movement %}
+<article class="form-sec danger-zone">
+  {% if movement.active %}
+  <h2><span class="b-ic" aria-hidden="true">💤</span><span>停用{{ info_btn('mov-active-tip', '停用说明') }}</span></h2>
+  <p id="mov-active-tip" class="muted info-tip-panel mob-collapsible">停用后选择动作时不再出现它；已有的训练记录不变，随时可以重新启用。</p>
+  <form method="post" action="/movements/{{ movement.id }}/active" data-replace-history>
+    <input type="hidden" name="active" value="0">
+    <button type="submit" class="secondary danger-outline">停用这个动作</button>
+  </form>
+  {% else %}
+  <h2><span class="b-ic" aria-hidden="true">🌱</span>重新启用</h2>
+  <form method="post" action="/movements/{{ movement.id }}/active" data-replace-history>
+    <input type="hidden" name="active" value="1">
+    <button type="submit">重新启用</button>
+  </form>
+  {% endif %}
+  {% if can_delete %}
+  <p id="mov-del-tip" class="muted info-tip-panel mob-collapsible">这个动作还没有被用过，也可以直接删除。</p>
+  <form method="post" action="/movements/{{ movement.id }}/delete" class="fm-del-form" data-confirm="将永久删除「{{ movement.name }}」，无法撤销。"
+        data-confirm-title="删除这个动作？" data-confirm-ok="删除" data-confirm-danger="1" data-replace-history>
+    <button type="submit" class="danger">删除这个动作</button>
+    {{ info_btn('mov-del-tip', '删除说明') }}
+  </form>
+  {% endif %}
+</article>
+{% endif %}
+</div>
+{% endblock %}

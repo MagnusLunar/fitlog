@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 任务 054：启动界面圆里的白色火焰。路径和 ic_launcher_foreground 相同（108 坐标系），
+     这里把它平移 -18 放进 72×72 的画布：72 单位 = 96dp，所以火焰和桌面图标里的比例一致
+     （桌面图标：72 单位的可见圆；这里：96dp 的圆）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <group
+        android:translateX="-18"
+        android:translateY="-18">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54 27C58.5 39.5 72 46 72 62A18 18 0 0 1 36 62C36 54.5 39.5 49.5 44 46C45 52 47.5 55 51 56.5C49 46.5 49 37 54 27Z M54 55C57.5 60.5 62.5 63 62.5 69A8.5 8.5 0 0 1 45.5 69C45.5 63.5 50.5 60.5 54 55Z" />
+    </group>
+</vector>

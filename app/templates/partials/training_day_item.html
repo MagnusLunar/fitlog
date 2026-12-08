@@ -1,0 +1,34 @@
+{#- 训练日编辑页的一个动作（一张卡片）：序号、名称、顺序按钮 + 计划的各组。it 来自 routers/training_days._item。 -#}
+{%- from "partials/set_rows.html" import set_row, set_head -%}
+{%- set m = it.m -%}
+{%- set d = {"key": it.key, "log_type": m.log_type, "per_side": m.per_side, "last": it.last_text, "prev": it.prev} -%}
+<li class="day-item set-card" data-movement="{{ m.id }}">
+  <input type="hidden" name="movement" value="{{ m.id }}">
+  <div class="set-card-head">
+    <span class="set-card-no" aria-hidden="true"></span>
+    <span class="set-card-title">
+      <strong>{{ m.name }}</strong>
+      <span class="part-chip">{{ m.body_part }}</span>
+      <small class="muted">{{ m.equipment }}{% if not m.active %} · 已停用，导入时跳过{% endif %}</small>
+    </span>
+    <span class="set-card-actions">
+      <button type="button" class="icon-btn" data-move="-1" aria-label="上移" title="上移">↑</button>
+      <button type="button" class="icon-btn" data-move="1" aria-label="下移" title="下移">↓</button>
+      <button type="button" class="icon-btn icon-btn-danger" data-remove-item aria-label="移除这个动作" title="移除这个动作">移除</button>
+    </span>
+  </div>
+  {% if not it.last_text %}<p class="set-card-note">还没有记录过：导入时用这里的计划</p>{% endif %}
+  <div class="table-wrap">
+  <table class="set-table{% if m.log_type == 'cardio' %} is-cardio{% endif %}{% if m.log_type != 'cardio' and show_set_details %} has-details{% endif %}" data-prev='{{ (it.prev or [])|tojson }}'>
+    {{ set_head(d, show_set_details) }}
+    <tbody>
+      {% for row in it.rows %}{{ set_row(d, row, loop.index, show_set_details) }}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if it.last_rows %}<template data-last-rows>{% for row in it.last_rows %}{{ set_row(d, row, loop.index, show_set_details) }}{% endfor %}</template>{% endif %}
+  <div class="entry-foot">
+    <button type="button" class="secondary outline small-button" data-add-set>+ 加一组</button>
+    {% if it.last_rows %}<button type="button" class="secondary outline small-button" data-fill-last>按上次填入</button>{% endif %}
+  </div>
+</li>

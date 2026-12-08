@@ -1,0 +1,44 @@
+{% if plans_strip %}
+<div id="home-plans-desktop" class="hp-strip" aria-label="{{ plans_strip.label }}">
+  {% set rest_n = plans_strip.pills|selectattr('state', 'equalto', 'rest')|list|length %}
+  <span class="hp-lbl">{{ plans_strip.label }} {{ plans_strip.completed }}/{{ plans_strip.scheduled }}{% if rest_n %} <small class="hp-lbl-rest">· {{ rest_n }} 个休息</small>{% endif %}</span>
+  {% for item in plans_strip.pills %}
+  {% set p = item.plan %}
+  <button type="button"
+          class="hp-pill{{ ' done' if item.state == 'done' }}{{ ' rest' if item.state == 'rest' }}"
+          data-home-plan-tap
+          data-tap-url="{{ '/plans/' ~ p.id ~ '/tap?from=home' if is_today else '/plans/' ~ p.id ~ '/day?from=home' }}"
+          data-undo-url="{{ '/plans/' ~ p.id ~ '/undo?from=home' if is_today else '/plans/' ~ p.id ~ '/day?from=home' }}"
+          data-plan-id="{{ p.id }}"
+          data-plan-kind="{{ p.kind }}"
+          data-plan-state="{{ item.state }}"
+          data-plan-amount="{{ p.amount_ml }}"
+          data-plan-date="{{ selected.isoformat() }}"
+          data-is-today="{{ '1' if is_today else '0' }}"
+          aria-label="为「{{ p.name }}」打卡">
+    <span class="plan-ic {{ 'ic-water' if p.kind == 'water' else 'ic-move' }}" aria-hidden="true">{{ p.emoji }}</span>
+    <span class="hp-name">{{ p.name }}</span>
+    {% if item.state == 'rest' %}
+      <span class="hp-todo">{{ item.rest_label }}</span>
+    {% elif p.kind == 'water' %}
+      <span class="num">{{ item.water_ml }}/{{ item.water_goal }}</span>
+      <span class="hp-mini"><span style="width: {{ item.water_pct }}%"></span></span>
+      {% if item.state == 'done' %}
+        <span class="hp-ok">✔</span>
+      {% elif item.water_pending %}
+        <span class="hp-todo">待补 {{ item.water_pending }} 次</span>
+      {% elif item.next_slot %}
+        <span class="hp-todo">下次 {{ item.next_slot }}</span>
+      {% endif %}
+    {% else %}
+      {% if item.state == 'done' %}
+        <span class="hp-ok">✔</span>
+      {% else %}
+        <span class="hp-todo">{{ item.status_text }}</span>
+      {% endif %}
+    {% endif %}
+  </button>
+  {% endfor %}
+  <a class="hp-more" href="/plans" aria-label="查看计划">全部 ›</a>
+</div>
+{% endif %}

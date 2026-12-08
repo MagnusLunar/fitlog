@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "evt_cardioMix0001",
+  "type": "workout.finished",
+  "createdAt": "2026-10-20T12:20:00.000Z",
+  "data": {
+    "workout": {
+      "id": "w_1760958000000",
+      "name": "Legs + run",
+      "date": "2026-10-20",
+      "startedAt": "2026-10-20T11:00:00.000Z",
+      "endedAt": "2026-10-20T12:15:00.000Z",
+      "durationMin": 75,
+      "unit": "kg",
+      "bodyweight": null,
+      "totals": { "exercises": 6, "sets": 9, "reps": 35, "volume": 1900 },
+      "exercises": [
+        { "id": "0043", "name": "barbell full squat", "sets": [
+          { "weight": 60, "reps": 8, "warmup": true },
+          { "weight": 100, "reps": 5, "rpe": 9 },
+          { "weight": 100, "reps": 5, "rpe": 9 },
+          { "weight": 100, "reps": 5, "rpe": 9.5 }
+        ] },
+        { "id": "0464", "name": "front plank", "sets": [
+          { "seconds": 60 },
+          { "seconds": 60 }
+        ] },
+        { "id": "0334", "name": "dumbbell lunge", "sets": [
+          { "sides": { "left": { "weight": 20, "reps": 10 }, "right": { "weight": 20, "reps": 10 } } }
+        ] },
+        { "id": "3666", "name": "treadmill running", "sets": [
+          { "minutes": 20, "speedKmh": 10, "incline": 1 }
+        ] },
+        { "id": "0685", "name": "run", "sets": [
+          { "distanceKm": 2, "minutes": 12 }
+        ] },
+        { "id": "2138", "name": "stationary bike", "sets": [
+          { "minutes": 10 }
+        ] }
+      ],
+      "records": []
+    }
+  }
+}

@@ -1,0 +1,743 @@
+{
+  "ParsedFoodItem": {
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "grams": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "grams_estimated": {
+        "type": "boolean"
+      },
+      "state": {
+        "enum": [
+          "raw",
+          "cooked",
+          "unknown"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "grams",
+      "grams_estimated",
+      "state"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "ParsedFoodList": {
+    "$defs": {
+      "ParsedFoodItem": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grams_estimated": {
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "raw",
+              "cooked",
+              "unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "grams",
+          "grams_estimated",
+          "state"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/ParsedFoodItem"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "FoodEstimate": {
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "state": {
+        "enum": [
+          "raw",
+          "cooked",
+          "na"
+        ],
+        "type": "string"
+      },
+      "kcal": {
+        "type": "number"
+      },
+      "protein": {
+        "type": "number"
+      },
+      "fat": {
+        "type": "number"
+      },
+      "carbs": {
+        "type": "number"
+      },
+      "fiber": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sugar": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sodium_mg": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "basis": {
+        "type": "string"
+      },
+      "confidence": {
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "type": "string"
+      },
+      "category": {
+        "anyOf": [
+          {
+            "enum": [
+              "主食",
+              "菜肴",
+              "肉蛋",
+              "蔬果",
+              "奶豆",
+              "油脂",
+              "零食饮料",
+              "调味",
+              "其他"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "drink_water_pct": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "name",
+      "state",
+      "kcal",
+      "protein",
+      "fat",
+      "carbs",
+      "fiber",
+      "sugar",
+      "sodium_mg",
+      "basis",
+      "confidence",
+      "category",
+      "drink_water_pct"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "FoodEstimateList": {
+    "$defs": {
+      "FoodEstimate": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "raw",
+              "cooked",
+              "na"
+            ],
+            "type": "string"
+          },
+          "kcal": {
+            "type": "number"
+          },
+          "protein": {
+            "type": "number"
+          },
+          "fat": {
+            "type": "number"
+          },
+          "carbs": {
+            "type": "number"
+          },
+          "fiber": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sugar": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sodium_mg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basis": {
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "主食",
+                  "菜肴",
+                  "肉蛋",
+                  "蔬果",
+                  "奶豆",
+                  "油脂",
+                  "零食饮料",
+                  "调味",
+                  "其他"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drink_water_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "kcal",
+          "protein",
+          "fat",
+          "carbs",
+          "fiber",
+          "sugar",
+          "sodium_mg",
+          "basis",
+          "confidence",
+          "category",
+          "drink_water_pct"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    "properties": {
+      "foods": {
+        "items": {
+          "$ref": "#/$defs/FoodEstimate"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "foods"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "SodiumDrinkItem": {
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "sodium_mg": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "drink_water_pct": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "name",
+      "sodium_mg",
+      "drink_water_pct"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "SodiumDrinkList": {
+    "$defs": {
+      "SodiumDrinkItem": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sodium_mg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drink_water_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "sodium_mg",
+          "drink_water_pct"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/SodiumDrinkItem"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "FoodCategoryItem": {
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "category": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "category"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "FoodCategoryList": {
+    "$defs": {
+      "FoodCategoryItem": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/FoodCategoryItem"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "MovementSuggestion": {
+    "description": "新建动作时 AI 给出的分类建议（只是建议，用户确认后才保存）。",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "name_en": {
+        "type": "string"
+      },
+      "aliases": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "body_part": {
+        "enum": [
+          "胸",
+          "背",
+          "肩",
+          "手臂",
+          "腿",
+          "臀",
+          "核心",
+          "全身",
+          "有氧"
+        ],
+        "type": "string"
+      },
+      "equipment": {
+        "enum": [
+          "杠铃",
+          "哑铃",
+          "绳索",
+          "器械",
+          "史密斯",
+          "自重",
+          "壶铃",
+          "弹力带",
+          "有氧器械",
+          "其他"
+        ],
+        "type": "string"
+      },
+      "log_type": {
+        "enum": [
+          "weight_reps",
+          "bodyweight_reps",
+          "time",
+          "cardio"
+        ],
+        "type": "string"
+      },
+      "intensity": {
+        "enum": [
+          "major",
+          "compound",
+          "isolation",
+          "bodyweight",
+          "power",
+          "core",
+          "cardio"
+        ],
+        "type": "string"
+      },
+      "per_side": {
+        "type": "boolean"
+      },
+      "met": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "basis": {
+        "type": "string"
+      },
+      "confidence": {
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "type": "string"
+      },
+      "primary_muscles": {
+        "items": {
+          "enum": [
+            "chest",
+            "front_delt",
+            "side_delt",
+            "rear_delt",
+            "lats",
+            "upper_back",
+            "lower_back",
+            "biceps",
+            "triceps",
+            "forearms",
+            "abs",
+            "quads",
+            "hamstrings",
+            "glutes",
+            "adductors",
+            "calves"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "secondary_muscles": {
+        "items": {
+          "enum": [
+            "chest",
+            "front_delt",
+            "side_delt",
+            "rear_delt",
+            "lats",
+            "upper_back",
+            "lower_back",
+            "biceps",
+            "triceps",
+            "forearms",
+            "abs",
+            "quads",
+            "hamstrings",
+            "glutes",
+            "adductors",
+            "calves"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "name",
+      "name_en",
+      "aliases",
+      "body_part",
+      "equipment",
+      "log_type",
+      "intensity",
+      "per_side",
+      "met",
+      "basis",
+      "confidence",
+      "primary_muscles",
+      "secondary_muscles"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "TrainingProposal": {
+    "description": "训练评估里 AI 提出的一条修改建议。由代码校验，用户点「采用」才生效。",
+    "properties": {
+      "kind": {
+        "enum": [
+          "kcal_param",
+          "threshold",
+          "movement",
+          "training_day"
+        ],
+        "type": "string"
+      },
+      "target": {
+        "type": "string"
+      },
+      "field": {
+        "type": "string"
+      },
+      "value": {
+        "type": "string"
+      },
+      "old_value": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reason": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "kind",
+      "target",
+      "field",
+      "value",
+      "old_value",
+      "reason"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  },
+  "TrainingEvaluationOut": {
+    "$defs": {
+      "TrainingProposal": {
+        "description": "训练评估里 AI 提出的一条修改建议。由代码校验，用户点「采用」才生效。",
+        "properties": {
+          "kind": {
+            "enum": [
+              "kcal_param",
+              "threshold",
+              "movement",
+              "training_day"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "field",
+          "value",
+          "old_value",
+          "reason"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    "properties": {
+      "report_md": {
+        "type": "string"
+      },
+      "proposals": {
+        "items": {
+          "$ref": "#/$defs/TrainingProposal"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "report_md",
+      "proposals"
+    ],
+    "type": "object",
+    "additionalProperties": false
+  }
+}

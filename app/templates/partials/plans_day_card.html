@@ -1,0 +1,49 @@
+{% set p = card.plan %}
+{% set d = card.day %}
+<div class="plan-day-card" data-plan-day-card data-day="{{ d.isoformat() }}">
+  <div class="plan-day-head">
+    <div class="plan-day-title">
+      <div class="plan-day-date num">{{ d.month }} 月 {{ d.day }} 日 {{ d|weekday }}</div>
+      <div class="plan-day-plan">
+        <span class="plan-day-ic {{ 'ic-water' if p.kind == 'water' else 'ic-move' }}" aria-hidden="true">{{ p.emoji }}</span>
+        <span>{{ p.name }}</span>
+      </div>
+    </div>
+    <button type="button" class="plan-day-close" data-plan-day-close aria-label="关闭">×</button>
+  </div>
+
+  {% if p.kind == 'water' %}
+  <div class="plan-day-metric">
+    已喝 <strong class="num">{{ card.water_text }} / {{ card.water_goal_text }} ml</strong>
+  </div>
+  <div class="plan-day-acts">
+    <button type="button" class="plans-btn plans-btn-ghost"
+            hx-post="/plans/{{ p.id }}/day"
+            hx-vals='{"date": "{{ d.isoformat() }}", "op": "undo"}'
+            hx-target="#plans-day-pop" hx-swap="innerHTML"
+            {% if not card.can_undo %}disabled{% endif %}>− {{ p.amount_ml }} ml</button>
+    <button type="button" class="plans-btn plans-btn-water"
+            hx-post="/plans/{{ p.id }}/day"
+            hx-vals='{"date": "{{ d.isoformat() }}", "op": "add"}'
+            hx-target="#plans-day-pop" hx-swap="innerHTML">+ {{ p.amount_ml }} ml</button>
+  </div>
+  <div class="plan-day-note">和饮食页的饮水记录是同一份</div>
+  {% else %}
+  <div class="plan-day-metric">
+    已完成 <strong class="num">{{ card.done_count }} / {{ card.target_count }}</strong>
+  </div>
+  <div class="plan-day-acts">
+    <button type="button" class="plans-btn plans-btn-ghost"
+            hx-post="/plans/{{ p.id }}/day"
+            hx-vals='{"date": "{{ d.isoformat() }}", "op": "undo"}'
+            hx-target="#plans-day-pop" hx-swap="innerHTML"
+            {% if not card.can_undo %}disabled{% endif %}>− 一次</button>
+    <button type="button" class="plans-btn"
+            hx-post="/plans/{{ p.id }}/day"
+            hx-vals='{"date": "{{ d.isoformat() }}", "op": "add"}'
+            hx-target="#plans-day-pop" hx-swap="innerHTML"
+            {% if not card.can_add %}disabled{% endif %}>+ 一次</button>
+  </div>
+  <div class="plan-day-note">补填的记录时间按计划时间点算</div>
+  {% endif %}
+</div>

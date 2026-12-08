@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body_class %} page-ai page-ai-list{% endblock %}
+{% block title %}AI 总结 · {{ app_name }}{% endblock %}
+{% from "partials/macros.html" import mob_top %}
+{% block content %}
+{{ mob_top('AI 总结') }}
+<div class="page-head ai-page-head">
+  <div><div class="kicker">AI 助手 · 只在点「生成」时调用</div><h1>AI 总结</h1></div>
+</div>
+{% include "partials/ai_body.html" %}
+{% endblock %}

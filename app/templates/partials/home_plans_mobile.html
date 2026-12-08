@@ -1,0 +1,48 @@
+{% if plans_strip %}
+<div id="home-plans-mobile" class="card hm-plans">
+  <div class="hm-sec">
+    <span>📋 {{ plans_strip.label }}</span>
+    {% set rest_n = plans_strip.pills|selectattr('state', 'equalto', 'rest')|list|length %}
+    <span class="hm-cnt">{{ plans_strip.completed }}/{{ plans_strip.scheduled }}</span>{% if rest_n %}<span class="hm-cnt-rest">· {{ rest_n }} 个休息</span>{% endif %}
+    <span class="hm-sp"></span>
+    <a class="hm-sec-go" href="/plans" aria-label="查看计划"><svg class="hm-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+  </div>
+  <div class="hm-plans-row{{ ' is-scroll' if plans_strip.pills|length > 5 }}">
+    {% for item in plans_strip.pills %}
+    {% set p = item.plan %}
+    <button type="button"
+            class="hm-pl{{ ' rest' if item.state == 'rest' }}"
+            data-home-plan-tap
+            data-tap-url="{{ '/plans/' ~ p.id ~ '/tap?from=home' if is_today else '/plans/' ~ p.id ~ '/day?from=home' }}"
+            data-undo-url="{{ '/plans/' ~ p.id ~ '/undo?from=home' if is_today else '/plans/' ~ p.id ~ '/day?from=home' }}"
+            data-plan-id="{{ p.id }}"
+            data-plan-kind="{{ p.kind }}"
+            data-plan-state="{{ item.state }}"
+            data-plan-amount="{{ p.amount_ml }}"
+            data-plan-date="{{ selected.isoformat() }}"
+            data-is-today="{{ '1' if is_today else '0' }}"
+            aria-label="为「{{ p.name }}」打卡">
+      <div class="hm-pl-ring">
+        <svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true">
+          <circle class="hm-trk" cx="26" cy="26" r="23" fill="none" stroke-width="4"/>
+          {% if item.ring_frac > 0 %}
+          <circle class="hm-val" cx="26" cy="26" r="23" fill="none" stroke-width="4" stroke-linecap="round"
+                  stroke-dasharray="{{ item.ring_dash }}" style="stroke:{{ item.ring_color }}"/>
+          {% endif %}
+        </svg>
+        <span class="hm-em" aria-hidden="true">{{ p.emoji }}</span>
+        {% if item.mobile_badge == 'done' %}
+        <span class="hm-badge b-done" aria-hidden="true"><svg class="hm-i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+        {% elif item.mobile_badge == 'due' %}
+        <span class="hm-badge b-due" aria-hidden="true">!</span>
+        {% elif item.mobile_badge == 'rest' %}
+        <span class="hm-badge b-rest" aria-hidden="true">z</span>
+        {% endif %}
+      </div>
+      <span class="hm-pl-t">{{ p.name }}</span>
+      <span class="hm-pl-s {{ item.mobile_status_cls }}">{{ item.mobile_status }}</span>
+    </button>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

@@ -1,0 +1,81 @@
+{% from "partials/macros.html" import info_btn %}
+<article id="settings-goals" class="st-sec">
+  <h2><span class="b-ic" aria-hidden="true">🎯</span>目标</h2>
+  {% include "partials/notice.html" %}
+  <form hx-post="/settings/goals" hx-target="#settings-goals" hx-swap="outerHTML">
+    <fieldset class="recommend">
+      <legend>按体重自动推荐</legend>
+      <div class="grid">
+        <label>
+          <span class="fm-lbl-row">当前体重（kg）{% if current_weight_label %}{{ info_btn('st-curw-tip', '当前体重说明') }}{% endif %}</span>
+          <input type="number" name="current_weight_kg" inputmode="decimal" step="0.1" min="20" max="400"
+                 value="{{ current_weight_kg or '' }}" placeholder="如 75"
+                 hx-post="/settings/goals/plan" hx-trigger="change" hx-target="#goal-plan" hx-swap="outerHTML" hx-include="closest form">
+          {% if current_weight_label %}<small id="st-curw-tip" class="info-tip-panel mob-collapsible">默认取{{ current_weight_label }}，可以改</small>{% endif %}
+        </label>
+        <label>
+          目标体重（kg）
+          <input type="number" name="target_weight_kg" inputmode="decimal" step="0.1" min="20" max="400"
+                 value="{{ goals.target_weight_kg|num }}" placeholder="可不填"
+                 hx-post="/settings/goals/plan" hx-trigger="change" hx-target="#goal-plan" hx-swap="outerHTML" hx-include="closest form">
+        </label>
+        <label>
+          <span class="fm-lbl-row">蛋白质系数（g/kg）{{ info_btn('st-protein-tip', '蛋白质系数说明') }}</span>
+          <input type="number" name="protein_per_kg" inputmode="decimal" step="0.1" min="0.8" max="3"
+                 value="{{ goals.protein_per_kg|num }}">
+          <small id="st-protein-tip" class="info-tip-panel mob-collapsible">常用范围 1.6–2.2</small>
+        </label>
+      </div>
+      <button type="button" class="secondary st-recommend-btn"
+              hx-post="/settings/goals/recommend" hx-target="#settings-goals" hx-swap="outerHTML">
+        按体重自动推荐
+      </button>
+    </fieldset>
+
+    {% include "partials/settings_goal_plan.html" %}
+
+    <div class="grid">
+      <label>
+        每日热量（kcal）
+        <input type="number" name="kcal" inputmode="decimal" step="1" min="500" max="10000" value="{{ goals.kcal|num(0) }}"
+               hx-post="/settings/goals/plan" hx-trigger="change" hx-target="#goal-plan" hx-swap="outerHTML" hx-include="closest form">
+      </label>
+      <label>
+        蛋白质（g）
+        <input type="number" name="protein_g" inputmode="decimal" step="1" min="0" max="1000" value="{{ goals.protein_g|num }}">
+      </label>
+      <label>
+        脂肪（g）
+        <input type="number" name="fat_g" inputmode="decimal" step="1" min="0" max="1000" value="{{ goals.fat_g|num }}">
+      </label>
+      <label>
+        碳水（g）
+        <input type="number" name="carbs_g" inputmode="decimal" step="1" min="0" max="2000" value="{{ goals.carbs_g|num }}">
+      </label>
+    </div>
+    <label>
+      <span class="fm-lbl-row">完整记录日的最低摄入（kcal）{{ info_btn('st-complete-tip', '完整记录日说明') }}</span>
+      <input type="number" name="complete_day_min_kcal" inputmode="decimal" step="50" min="0" max="5000"
+             value="{{ goals.complete_day_min_kcal|num(0) }}">
+      <small id="st-complete-tip" class="info-tip-panel mob-collapsible">当天记录的摄入达到这个值才算「完整记录」。记得不全的日子不参与平均摄入和实测 TDEE 的计算。默认 800。</small>
+    </label>
+    <div class="grid">
+      <label>
+        <span class="fm-lbl-row">每日饮水目标（ml）{{ info_btn('st-water-tip', '饮水目标说明') }}</span>
+        <input type="number" name="water_ml" inputmode="decimal" step="50" min="200" max="10000" value="{{ goals.water_ml|num(0) }}">
+        <small id="st-water-tip" class="info-tip-panel mob-collapsible">默认 2000。首页的饮水进度按这个值计算。</small>
+      </label>
+      <label>
+        <span class="fm-lbl-row">每日钠上限（mg）{{ info_btn('st-sodium-tip', '钠上限说明') }}</span>
+        <input type="number" name="sodium_mg" inputmode="decimal" step="50" min="200" max="10000" value="{{ goals.sodium_mg|num(0) }}">
+        <small id="st-sodium-tip" class="info-tip-panel mob-collapsible">默认 2000 mg（约 5 g 盐），是世界卫生组织建议的成人上限。</small>
+      </label>
+    </div>
+    {% if goals_macro_kcal is not none %}
+    <p class="muted st-macro-sum">
+      三大营养素合计约 {{ goals_macro_kcal|num(0) }} kcal（蛋白质 ×4 + 脂肪 ×9 + 碳水 ×4）{% if goals.kcal %}，热量目标 {{ goals.kcal|num(0) }} kcal{% endif %}。
+    </p>
+    {% endif %}
+    <button type="submit">保存目标{% if unsaved %}（推荐值尚未保存）{% endif %}</button>
+  </form>
+</article>
