@@ -7710,3 +7710,26 @@ button.pqty-again { background: var(--field); color: var(--ink); }
   }
   .upd-sheet .md-sheet-close:hover { background: var(--move-tint); color: var(--move-deep); border: 0; }
 }
+
+/* ---------- 设置 → AI 模型：「连接」获取模型列表（0.3.4） ---------- */
+.llm-connect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 12px; }
+.llm-connect-row .llm-connect-btn { width: auto; margin: 0; }
+.llm-connect-hint { font-size: 12px; }
+.llm-model-field select { margin-bottom: 4px; }
+.llm-model-msg { display: block; margin: 2px 0 6px; font-size: 12px; }
+
+/* ---------- 添加食物抽屉：「复制前一天」挪到最下面右下角（0.3.4，防误触） ---------- */
+.md-sheet-copy-row { display: none; }
+@media (max-width: 640px) {
+  .diary-add-sheet .md-sheet-copy-row { display: flex; justify-content: flex-end; margin: 44px 2px 0; }
+  .diary-add-sheet .md-sheet-copy-row .md-sheet-copy {
+    width: auto; margin: 0; padding: 4px 2px; gap: 4px;
+    border: 0; border-radius: 0; background: none; box-shadow: none;
+    color: var(--ink3); font-size: 12px; font-weight: 600;
+  }
+  .diary-add-sheet .md-sheet-copy-row .md-sheet-copy:hover { background: none; border: 0; color: var(--food-deep); }
+  .diary-add-sheet .md-sheet-copy-row .md-sheet-copy svg { width: 13px; height: 13px; }
+  /* 打字时（键盘弹起）隐藏，免得点键盘最上面一排时误触；占位保留，抽屉不跳 */
+  .diary-add-sheet:has(textarea:focus, input:focus) .md-sheet-copy-row { visibility: hidden; }
+}
+.llm-connect-row .htmx-indicator:not(.htmx-request) { display: none; }

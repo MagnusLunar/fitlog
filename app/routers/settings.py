@@ -207,6 +207,33 @@ def save_llm(
     return render(request, "partials/settings_llm.html", **_llm_ctx(db, notice="已保存"))
 
 
+@router.post("/llm/models")
+def llm_models(
+    request: Request,
+    base_url: str = Form(""),
+    api_key: str = Form(""),
+    model: str = Form(""),
+    clear_api_key: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """「连接」：用表单里的地址和密钥（密钥留空沿用已保存的）拉模型列表，把模型名换成下拉菜单。不保存。"""
+    saved = settings_store.load(db, LLMSettings)
+    key = api_key.strip() or ("" if clear_api_key else saved.api_key)
+    current = model.strip()
+    try:
+        models = llm_client.list_models(base_url, key)
+    except llm_client.ModelListUnsupported as exc:
+        return render(request, "partials/settings_llm_model.html", llm=saved, model_value=current, models=None,
+                      model_note=str(exc))
+    except llm_client.LLMError as exc:
+        return render(request, "partials/settings_llm_model.html", llm=saved, model_value=current, models=None,
+                      model_error=str(exc))
+    # 原来用的模型在列表里就选它，否则选第一个
+    selected = current if current in models else models[0]
+    return render(request, "partials/settings_llm_model.html", llm=saved, model_value=selected, models=models,
+                  model_note=f"已连接，共 {len(models)} 个模型")
+
+
 @router.post("/llm/test")
 def test_llm(
     request: Request,

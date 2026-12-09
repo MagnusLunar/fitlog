@@ -141,7 +141,7 @@ SETTINGS_FIELD_NAMES = {
 def test_settings_field_names_unchanged():
     files = [ROOT / "app" / "templates" / "settings.html"] + [
         ROOT / "app" / "templates" / "partials" / f"settings_{n}.html"
-        for n in ("profile", "goals", "goal_plan", "exercise", "llm", "password")
+        for n in ("profile", "goals", "goal_plan", "exercise", "llm", "llm_model", "password")
     ]
     names: set[str] = set()
     for f in files:

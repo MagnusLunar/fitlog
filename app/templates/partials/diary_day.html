@@ -332,10 +332,6 @@
             </h2>
             <button type="button" class="md-sheet-close" data-close-diary-add aria-label="关闭添加抽屉">×</button>
           </div>
-          <button type="button" class="md-sheet-copy" data-sheet-copy hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
-            <span data-sheet-copy-text>复制前一天</span>
-          </button>
           {% if (keep_add_open or draft) and error %}
           <p class="notice err md-sheet-err" role="alert">{{ error }}</p>
           {% endif %}
@@ -428,6 +424,15 @@
           </div>
         </form>
       </article>
+      {% endif %}
+      {#- 复制前一天（0.3.4）：只在手机抽屉里显示，放在抽屉最下面、卡片外的右下角，离其他按钮远，打字时隐藏，防误触 -#}
+      {% if not draft %}
+      <div class="md-sheet-copy-row">
+        <button type="button" class="md-sheet-copy" data-sheet-copy hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+          <span data-sheet-copy-text>复制前一天</span>
+        </button>
+      </div>
       {% endif %}
       </div>
 

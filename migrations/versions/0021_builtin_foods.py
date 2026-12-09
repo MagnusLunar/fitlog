@@ -1,4 +1,4 @@
-"""内置常见食物（app/seed/foods.csv，约 380 种）写进食物库
+"""内置常见食物（app/seed/foods.csv，约 590 种）写进食物库
 
 Revision ID: 0021
 Revises: 0020

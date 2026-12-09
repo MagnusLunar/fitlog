@@ -1,0 +1,26 @@
+{% from "partials/macros.html" import info_btn %}
+{#- 模型名：没连接时是输入框；点「连接」拿到列表后换成下拉菜单（/settings/llm/models 返回这一块） -#}
+<div id="llm-model-field" class="llm-model-field">
+  <label>
+    <span class="fm-lbl-row">模型名{{ info_btn('st-model-tip', '模型名说明') }}</span>
+    {% if models %}
+    <select name="model" required>
+      {% for m in models %}<option value="{{ m }}"{% if m == model_value %} selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select>
+    {% else %}
+    <input type="text" name="model" value="{{ model_value or '' }}" placeholder="点「连接」选择，或手动填写模型名" required>
+    {% endif %}
+    {% if model_error %}<span class="notice err llm-model-msg" role="alert">{{ model_error }}</span>
+    {% elif model_note %}<span class="notice {{ 'ok' if models else '' }} llm-model-msg" role="status">{{ model_note }}</span>{% endif %}
+    {% if llm is defined %}
+    <small id="st-model-tip" class="info-tip-panel mob-collapsible">
+      结构化输出方式：{{ {'auto': '自动探测（首次调用时确定）', 'json_schema': 'JSON Schema（已探测到支持）',
+                        'json_object': 'JSON 模式（服务不支持 JSON Schema，已自动降级）',
+                        'prompt': '提示词约束（服务不支持 JSON 模式，已自动降级）'}.get(llm.structured_mode, llm.structured_mode) }}。
+      换了 Base URL 或模型后会重新探测。
+    </small>
+    {% else %}
+    <small id="st-model-tip" class="info-tip-panel mob-collapsible">换了 Base URL 或模型后，保存时会重新探测它支持的结构化输出方式。</small>
+    {% endif %}
+  </label>
+</div>

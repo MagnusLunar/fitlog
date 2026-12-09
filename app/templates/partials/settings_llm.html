@@ -22,16 +22,16 @@
       <input type="checkbox" name="clear_api_key" value="1"> 清除已保存的 API Key
     </label>
     {% endif %}
-    <label>
-      <span class="fm-lbl-row">模型名{{ info_btn('st-model-tip', '模型名说明') }}</span>
-      <input type="text" name="model" value="{{ f.model }}" placeholder="填写服务商提供的模型名" required>
-      <small id="st-model-tip" class="info-tip-panel mob-collapsible">
-        结构化输出方式：{{ {'auto': '自动探测（首次调用时确定）', 'json_schema': 'JSON Schema（已探测到支持）',
-                          'json_object': 'JSON 模式（服务不支持 JSON Schema，已自动降级）',
-                          'prompt': '提示词约束（服务不支持 JSON 模式，已自动降级）'}.get(llm.structured_mode, llm.structured_mode) }}。
-        换了 Base URL 或模型后会重新探测。
-      </small>
-    </label>
+    <div class="llm-connect-row">
+      <button type="button" class="secondary llm-connect-btn"
+              hx-post="/settings/llm/models" hx-target="#llm-model-field" hx-swap="outerHTML"
+              hx-include="closest form" hx-disabled-elt="this" hx-indicator="#llm-connect-busy">
+        连接
+      </button>
+      <span class="muted llm-connect-hint">填好 Base URL 和 API Key 后点「连接」，获取可选的模型</span>
+      <span id="llm-connect-busy" class="htmx-indicator" aria-busy="true">正在连接…</span>
+    </div>
+    {% with model_value = f.model, models = None %}{% include "partials/settings_llm_model.html" %}{% endwith %}
     <div class="button-row">
       <button type="submit">保存 AI 模型配置</button>
       <button type="button" class="secondary"

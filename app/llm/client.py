@@ -557,3 +557,57 @@ def test_connection(settings: LLMSettings) -> str:
     reply = _short((resp.choices[0].message.content or "").strip(), 40)
     log.info("LLM 测试连接成功 model=%s elapsed=%.1fs", settings.model, elapsed)
     return f"连接成功（{elapsed:.1f} 秒），模型回复：{reply or '（空）'}"
+
+
+# ---------- 模型列表（设置页「连接」按钮） ----------
+
+# 这些是向量、语音、画图、重排、审核类模型，不能拿来对话，不放进下拉菜单
+_NON_CHAT_MODEL = re.compile(
+    r"embed|rerank|tts|whisper|transcri|speech|audio|dall-?e|image-gen|gpt-image|moderation|bge-|stable-diffusion|flux",
+    re.IGNORECASE,
+)
+
+
+class ModelListUnsupported(LLMError):
+    """服务没有提供模型列表接口（或返回的不是列表），只能手动填模型名。"""
+
+    def __init__(self) -> None:
+        super().__init__("没有拿到模型列表：先检查 Base URL（很多服务要以 /v1 结尾）；有的服务不提供列表，可以手动填写模型名。")
+
+
+def list_models(base_url: str, api_key: str, *, transport: httpx.BaseTransport | None = None) -> list[str]:
+    """GET {base_url}/models，返回能用来对话的模型 ID（按服务商给的顺序，去重）。
+
+    连不上 / 密钥不对抛 LLMError（可直接展示）；服务没有这个接口抛 ModelListUnsupported。
+    """
+    base_url = base_url.strip().rstrip("/")
+    if not base_url.startswith(("http://", "https://")):
+        raise LLMError("Base URL 必须以 http:// 或 https:// 开头")
+    headers = {"Authorization": f"Bearer {api_key or 'not-needed'}", "Accept": "application/json"}
+    try:
+        with httpx.Client(timeout=TEST_TIMEOUT_SECONDS, transport=transport) as http:
+            resp = http.get(f"{base_url}/models", headers=headers)
+    except httpx.TimeoutException as exc:
+        raise LLMError(friendly_error(LLMTimeout(str(exc)))) from exc
+    except httpx.RequestError as exc:
+        raise LLMError("连不上这个地址：请检查 Base URL 和网络。") from exc
+    if resp.status_code in (404, 405, 501):
+        raise ModelListUnsupported()
+    if resp.status_code >= 400:
+        raise LLMError(friendly_error(LLMHTTPError(resp.status_code, _extract_error_message(resp))))
+    try:
+        data = resp.json()
+    except ValueError:
+        raise LLMError("服务有响应，但不是 OpenAI 格式的接口，请检查 Base URL（很多服务要以 /v1 结尾）。") from None
+    items = data.get("data") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        raise ModelListUnsupported()
+    ids: list[str] = []
+    for item in items:
+        mid = item.get("id") if isinstance(item, dict) else item if isinstance(item, str) else None
+        if isinstance(mid, str) and mid.strip() and not _NON_CHAT_MODEL.search(mid) and mid.strip() not in ids:
+            ids.append(mid.strip())
+    if not ids:
+        raise ModelListUnsupported()
+    log.info("获取模型列表成功 count=%d", len(ids))
+    return ids
