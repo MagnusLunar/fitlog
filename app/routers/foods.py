@@ -709,14 +709,14 @@ def _source_after_edit(food: Food, form: FormData, per100) -> str:
     """保存后的来源标记：
     - 刚用"AI 重新估算"填入的数值 → AI 估算
     - AI 估算的条目：勾选"已核对"后改为手动录入
-    - 食卡卡导入的条目：改了营养值（如照配料表填）→ 手动录入；只改分类、别名等 → 仍是食卡卡
+    - 食卡卡导入 / 内置的条目：改了营养值（如照配料表填）→ 手动录入；只改分类、别名等 → 来源不变
     """
     if form.get("ai_estimated"):
         return "ai"
     if food.source == "ai":
         return "manual" if form.get("verified") else "ai"
-    if food.source == "shikaka":
-        return "shikaka" if _same_per100(per100, food.per100) else "manual"
+    if food.source in ("shikaka", "builtin"):
+        return food.source if _same_per100(per100, food.per100) else "manual"
     return "manual"
 
 

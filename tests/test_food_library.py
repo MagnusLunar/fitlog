@@ -62,10 +62,10 @@ with get_engine().begin() as c:
     c.execute(text("INSERT INTO recipes (food_id, cooked_weight_g) VALUES (3, 500)"))
 command.upgrade(cfg, "head")
 with get_engine().connect() as c:
-    rows = c.execute(text("SELECT name, source, active, favorite, category FROM foods ORDER BY id")).all()
+    rows = c.execute(text("SELECT name, source, active, favorite, category FROM foods WHERE source != 'builtin' ORDER BY id")).all()
     print(";".join(f"{r[0]}={r[1]},{r[2]},{r[3]},{r[4]}" for r in rows))
     print(c.execute(text("SELECT food_id FROM meal_entries")).scalar(),
-          c.execute(text("SELECT count(*) FROM food_aliases")).scalar(),
+          c.execute(text("SELECT count(*) FROM food_aliases WHERE food_id = 1")).scalar(),
           c.execute(text("SELECT count(*) FROM recipes")).scalar())
 """
 

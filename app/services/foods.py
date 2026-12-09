@@ -18,7 +18,9 @@ from app.models import Food, FoodAlias, FoodPortion, MealEntry, Recipe, RecipeIt
 from app.timeutil import utcnow
 
 STATE_LABELS: dict[str, str] = {"raw": "生", "cooked": "熟", "na": "不适用"}
-SOURCE_LABELS: dict[str, str] = {"manual": "手动录入", "ai": "AI 估算", "recipe": "自制菜谱", "shikaka": "食卡卡"}
+SOURCE_LABELS: dict[str, str] = {
+    "manual": "手动录入", "ai": "AI 估算", "recipe": "自制菜谱", "shikaka": "食卡卡", "builtin": "内置",
+}
 # 固定的一组分类。存的就是这几个中文名；空 = 未分类
 CATEGORIES: tuple[str, ...] = ("主食", "菜肴", "肉蛋", "蔬果", "奶豆", "油脂", "零食饮料", "调味", "其他")
 MAX_PORTIONS = 8

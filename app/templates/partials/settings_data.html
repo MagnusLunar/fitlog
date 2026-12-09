@@ -110,7 +110,7 @@
   </section>
   {% endif %}
 
-  {# 关于：版本、上次启动耗时。以后「功能介绍」「帮助」「开源地址」也加在这一组 #}
+  {# 关于：版本、开源地址、检查更新（任务 062）、上次启动耗时、诊断信息 #}
   <section class="gen-group" data-gen-group="about">
     <p class="gen-group-title">关于</p>
     <div class="gen-list">
@@ -121,6 +121,28 @@
         <span class="sd-row-label">版本</span>
         <span class="sd-row-meta num">{{ app_version }}</span>
       </div>
+      <a class="sd-row" href="{{ repo_url }}" target="_blank" rel="noopener" data-gen-repo>
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"></path></svg>
+        </span>
+        <span class="sd-row-label">开源地址</span>
+        <span class="sd-row-meta">GitHub</span>
+        <span class="m-more-chev" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+        </span>
+      </a>
+      {#- 检查更新：点了总是联网查 GitHub 最新正式版；有新版时打开更新面板（手机底部抽屉 / 电脑居中卡片） -#}
+      {% set upd_has = update_available() %}
+      <button type="button" class="sd-row" data-upd-check>
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"></path></svg>
+        </span>
+        <span class="sd-row-label">检查更新</span>
+        <span class="sd-row-meta{% if upd_has %} is-overdue{% endif %}" data-upd-meta>{% if upd_has %}<span class="sd-dot" aria-hidden="true"></span>有新版本{% endif %}</span>
+        <span class="m-more-chev" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+        </span>
+      </button>
       {% if app_mode %}
       <div class="sd-row is-static" data-gen-startup hidden>
         <span class="m-more-ic neutral" aria-hidden="true">
@@ -141,8 +163,31 @@
     </div>
   </section>
 
-  {# 手机端底部面板遮罩与面板（导出数据 / 备份与恢复 / 通知权限） #}
+  {# 手机端底部面板遮罩与面板（导出数据 / 备份与恢复 / 通知权限 / 软件更新） #}
   <div id="sd-scrim" class="sd-scrim" hidden></div>
+
+  {#- 软件更新（任务 062）：内容由 update.js 按检查结果填；手机是底部抽屉，电脑是居中卡片 -#}
+  <div id="sd-update-sheet" class="sd-sheet upd-sheet" role="dialog" aria-modal="true" aria-label="软件更新" hidden>
+    <div class="plus-grab" aria-hidden="true"></div>
+    <div class="md-sheet-top">
+      <h2 class="md-sheet-title">发现新版本</h2>
+      <button type="button" class="md-sheet-close" data-sd-close aria-label="关闭更新面板">×</button>
+    </div>
+    <div class="upd-card">
+      <div class="upd-head">
+        <span class="upd-ver num" data-upd-ver></span>
+        <span class="upd-sub" data-upd-sub></span>
+      </div>
+      <div class="upd-notes" data-upd-notes></div>
+    </div>
+    <div class="upd-progress" data-upd-progress hidden>
+      <div class="upd-bar" aria-hidden="true"><i data-upd-bar></i></div>
+      <p class="upd-stage" data-upd-stage role="status"></p>
+    </div>
+    <p class="upd-hint" data-upd-hint></p>
+    <button type="button" class="upd-btn" data-upd-go hidden>下载并安装</button>
+    <a class="upd-btn" data-upd-page href="{{ repo_url }}/releases" target="_blank" rel="noopener" hidden>前往下载页</a>
+  </div>
 
   <div id="sd-export-sheet" class="sd-sheet" role="dialog" aria-modal="true" aria-label="导出数据" hidden>
     <div class="plus-grab" aria-hidden="true"></div>

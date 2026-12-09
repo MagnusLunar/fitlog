@@ -216,7 +216,7 @@ def test_small_fixes(client, anon_client):
     assert anon_client.get("/favicon.ico").status_code == 200                   # 不需要登录
     assert anon_client.get("/favicon.ico").headers["content-type"].startswith("image/svg+xml")
     home = client.get("/").text
-    assert 'rel="icon"' in home and "<span>更多</span></a>" in home             # 手机底部导航改为 5 格（回顾进「更多」）
+    assert 'rel="icon"' in home and "<span>更多</span>" in home             # 手机底部导航改为 5 格（回顾进「更多」）
     balance = client.get("/balance").text                                    # 回到周期回顾：用顶部的文件夹标签
     assert 'class="folder-tab" href="/reports?kind=weekly"' in balance and 'href="/balance" aria-current="page"' in balance
     tomorrow = (today_local() + timedelta(days=1)).isoformat()

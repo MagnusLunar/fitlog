@@ -25,6 +25,7 @@ from app.llm import tasks as llm_tasks
 from app.security import MIN_PASSWORD_LENGTH, hash_password, is_app_mode, log_in, mask_secret, verify_password
 from app.services import backup as backup_service
 from app.services import goal_plan as goal_plan_service
+from app.services import update_check
 from app.services import workouts as workout_service
 from app.settings_store import (
     ACTIVITY_LABELS,
@@ -555,6 +556,13 @@ def _attachment_disposition(filename: str) -> str:
     encoded = quote(filename, safe="")
     ascii_fallback = filename.encode("ascii", "ignore").decode("ascii").replace('"', "").strip() or "download"
     return f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded}'
+
+
+@router.get("/update")
+def update_status(force: str = ""):
+    """检查更新（任务 062）。force=1 = 用户点了「检查更新」，总是联网；否则 24 小时内用缓存。"""
+    result = update_check.check(force=force == "1")
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/backup/status")

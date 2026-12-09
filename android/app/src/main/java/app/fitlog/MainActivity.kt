@@ -82,6 +82,10 @@ class MainActivity : ComponentActivity() {
     /** 回到前台后的第一次触摸是否已记录（诊断用：用户说「点一下屏幕才出现内容」）。 */
     private var firstTouchLogged: Boolean = false
 
+    /** 去系统设置开「允许安装未知应用」了，回到前台时接着安装（任务 062）。 */
+    private var awaitingInstallPermission: Boolean = false
+    private val updateListener: (org.json.JSONObject) -> Unit = { s -> onUpdateState(s) }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val event = when (intent?.action) {
@@ -257,6 +261,20 @@ class MainActivity : ComponentActivity() {
             return if (ok) "ok" else "error"
         }
 
+        /** APP 内更新（任务 062）：json = {version, url, sha256, size}；返回 "ok" / "busy" / "invalid:原因"。 */
+        @JavascriptInterface
+        fun startUpdate(json: String): String = AppUpdater.start(applicationContext, localPort, json)
+
+        /** 当前更新状态 JSON：{stage, version, pct?, message}。 */
+        @JavascriptInterface
+        fun updateStatus(): String = AppUpdater.status()
+
+        /** 已下载好的安装包再调起一次系统安装。 */
+        @JavascriptInterface
+        fun installUpdate() {
+            runOnUiThread { launchUpdateInstall() }
+        }
+
         @JavascriptInterface
         fun showKeyboard() {
             runOnUiThread {
@@ -270,6 +288,67 @@ class MainActivity : ComponentActivity() {
                 imm?.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
             }
         }
+    }
+
+    private fun onUpdateState(state: org.json.JSONObject) {
+        if (::webView.isInitialized) {
+            // JSONObject.toString() 的结果本身就是合法的 JS 字面量
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('fitlog:update-state',{detail:$state}));",
+                null,
+            )
+        }
+        if (state.optString("stage") == "install" && isResumedNow) {
+            launchUpdateInstall()
+        }
+    }
+
+    /** 回到前台：刚从「允许安装未知应用」设置页回来，或下载在后台完成了，就接着安装。 */
+    private fun resumeUpdateInstall() {
+        if (awaitingInstallPermission) {
+            awaitingInstallPermission = false
+            if (packageManager.canRequestPackageInstalls()) {
+                launchUpdateInstall()
+            } else {
+                AppUpdater.markReady("没有打开「允许安装应用」，暂时装不了")
+            }
+            return
+        }
+        if (org.json.JSONObject(AppUpdater.status()).optString("stage") == "install") {
+            launchUpdateInstall()
+        }
+    }
+
+    /** 调起系统安装界面。第一次需要用户在系统设置里允许本 APP 安装应用。 */
+    private fun launchUpdateInstall() {
+        val file = AppUpdater.readyFile
+        if (file == null || !file.exists()) {
+            return
+        }
+        if (!packageManager.canRequestPackageInstalls()) {
+            awaitingInstallPermission = true
+            AppUpdater.markReady("请在系统设置里允许「热量账本」安装应用，返回后会继续安装")
+            val opened = runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+                )
+            }.isSuccess
+            if (!opened) {
+                awaitingInstallPermission = false
+                AppUpdater.markReady("打不开系统设置，请手动允许「热量账本」安装应用后再试")
+            }
+            return
+        }
+        val ok = runCatching {
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
+        }.isSuccess
+        LifecycleLog.log(applicationContext, "update", if (ok) "已调起系统安装 ${file.name}" else "调起系统安装失败")
+        AppUpdater.markReady(if (ok) "在系统弹窗里点「更新」。没装上可以再点一次" else "调起系统安装失败，请重试")
     }
 
     private fun deliverFileChooserResult(uris: Array<Uri>?) {
@@ -394,6 +473,9 @@ class MainActivity : ComponentActivity() {
 
         FitlogServer.addListener(serverListener)
         FitlogServer.ensureStarted(this)
+
+        AppUpdater.cleanup(applicationContext)
+        AppUpdater.listener = updateListener
     }
 
     private fun describeServerState(): String = when (FitlogServer.currentState()) {
@@ -451,6 +533,8 @@ class MainActivity : ComponentActivity() {
             webView.evaluateJavascript("window.fitlogCheckDay && window.fitlogCheckDay()", null)
             AutoBackup.maybeRun(applicationContext, localPort)
         }
+        AppUpdater.listener = updateListener
+        resumeUpdateInstall()
     }
 
     /** WebView 当前状态的一行描述，写进诊断记录：可见性、宽高、isShown、窗口焦点。 */
@@ -541,6 +625,9 @@ class MainActivity : ComponentActivity() {
         LifecycleLog.log(applicationContext, "onDestroy", "finishing=$isFinishing 配置变更=$isChangingConfigurations")
         runCatching { unregisterReceiver(screenReceiver) }
         FitlogServer.removeListener(serverListener)
+        if (AppUpdater.listener === updateListener) {
+            AppUpdater.listener = null
+        }
         deliverFileChooserResult(null)
         cleanupLabelCache()
         webView.stopLoading()

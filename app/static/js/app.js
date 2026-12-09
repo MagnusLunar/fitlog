@@ -2553,7 +2553,7 @@
         var el = document.getElementById(sheetId);
         var scrim = document.getElementById("sd-scrim");
         if (el) el.hidden = true;
-        var anySdOpen = ["sd-export-sheet", "sd-backup-sheet", "sd-notify-sheet"].some(function (id) {
+        var anySdOpen = ["sd-export-sheet", "sd-backup-sheet", "sd-notify-sheet", "sd-update-sheet"].some(function (id) {
           var node = document.getElementById(id);
           return Boolean(node && !node.hidden);
         });
@@ -2568,6 +2568,12 @@
   var sdExportCtrl = makeSdSheetCtrl("sd-export", "sd-export-sheet");
   var sdBackupCtrl = makeSdSheetCtrl("sd-backup", "sd-backup-sheet");
   var sdNotifyCtrl = makeSdSheetCtrl("sd-notify", "sd-notify-sheet");
+  var sdUpdateCtrl = makeSdSheetCtrl("sd-update", "sd-update-sheet");
+  // 软件更新面板由 update.js 填内容后打开（任务 062）
+  window.fitlogUpdateSheet = {
+    open: function () { if (!sdUpdateCtrl.isOpen()) sdUpdateCtrl.open(true); },
+    isOpen: function () { return sdUpdateCtrl.isOpen(); },
+  };
 
   quickModalCtrl = createBottomSheet({
     name: "quick-add",
@@ -2807,6 +2813,7 @@
     if (sdExportCtrl.isOpen()) { sdExportCtrl.close(false); return true; }
     if (sdBackupCtrl.isOpen()) { sdBackupCtrl.close(false); return true; }
     if (sdNotifyCtrl.isOpen()) { sdNotifyCtrl.close(false); return true; }
+    if (sdUpdateCtrl.isOpen()) { sdUpdateCtrl.close(false); return true; }
     return false;
   }
 

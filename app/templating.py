@@ -13,6 +13,7 @@ from app import __version__
 from app.config import APP_DIR
 from app.security import is_app_mode
 from app.services import diary as diary_service
+from app.services import update_check
 from app.services.foods import CATEGORIES as FOOD_CATEGORIES
 from app.timeutil import day_start_hour, md_text, md_time_text, now_local, to_local, today_local
 
@@ -257,6 +258,9 @@ templates.env.filters["md"] = md_text
 templates.env.filters["mdt"] = md_time_text
 templates.env.globals.update(
     app_version=__version__,
+    # 检查更新（任务 062）：红点只读缓存文件，不联网
+    update_available=update_check.update_available,
+    repo_url=update_check.REPO_URL,
     app_name=APP_NAME,
     nav_icons=NAV_ICONS,
     nav_items=NAV_ITEMS,

@@ -14,7 +14,8 @@
   <script src="/static/vendor/htmx.min.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/app.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/datepicker.js?v={{ asset_v }}" defer></script>
-  {% if nav_on %}<script src="/static/js/plans-notify.js?v={{ asset_v }}" defer></script>{% endif %}
+  {% if nav_on %}<script src="/static/js/plans-notify.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/update.js?v={{ asset_v }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
 {% macro icon(d) -%}
@@ -23,6 +24,8 @@
 {%- endmacro %}
 <body class="{{ 'has-nav' if nav_on else 'no-nav' }} shell-{{ shell_for(path) }}{% block body_class %}{% endblock %}" data-today="{{ current_today().isoformat() }}" data-day-start="{{ day_start_hour() }}"{% if nav_on %} data-llm-ready="{{ '1' if (llm_ready if llm_ready is defined else is_llm_ready()) else '0' }}"{% endif %}>
   {% if nav_on %}
+  {#- 检查更新（任务 062）：有新版本时在「设置」/「更多」上标小红点（只读缓存，不联网） -#}
+  {% set upd_dot = update_available() %}
   <header class="sidebar">
     <a class="brand" href="/">
       <span class="brand-mark" aria-hidden="true">
@@ -32,7 +35,7 @@
     </a>
     <nav class="sidenav" aria-label="主导航">
       {% for href, label in nav_items %}
-      <a href="{{ href }}" {% if nav_active(path, href) %}aria-current="page"{% endif %}>{{ icon(nav_icons[href]) }}<span>{{ label }}</span></a>
+      <a href="{{ href }}" {% if nav_active(path, href) %}aria-current="page"{% endif %}>{{ icon(nav_icons[href]) }}<span>{{ label }}</span>{% if href == '/settings' %}<span class="nav-upd-dot" data-upd-dot role="img" aria-label="有新版本"{% if not upd_dot %} hidden{% endif %}></span>{% endif %}</a>
       {% endfor %}
     </nav>
     {% if not app_mode %}
@@ -134,7 +137,7 @@
       <span class="tabbar-plus" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></span>
     </button>
     <a href="/exercise" {% if mobile_nav_active(path, '/exercise') %}aria-current="page"{% endif %}>{{ icon(nav_icons['/exercise']) }}<span>运动</span></a>
-    <a href="/more" {% if mobile_nav_active(path, '/more') %}aria-current="page"{% endif %}>{{ icon(nav_icons['/more']) }}<span>更多</span></a>
+    <a href="/more" {% if mobile_nav_active(path, '/more') %}aria-current="page"{% endif %}>{{ icon(nav_icons['/more']) }}<span>更多</span><span class="tab-upd-dot" data-upd-dot role="img" aria-label="有新版本"{% if not upd_dot %} hidden{% endif %}></span></a>
   </nav>
   <input id="label-scan-file" type="file" accept="image/*" hidden>
   <dialog id="label-tip-dialog" class="label-tip-modal" aria-labelledby="label-tip-title">
