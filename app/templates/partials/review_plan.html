@@ -47,7 +47,7 @@
   <p class="muted chart-note">
     当前体重 {{ progress.current.kg|num }} kg（{{ progress.current.label }}），距目标 {{ goals.target_weight_kg|num }} kg 还有 {{ plan.to_lose_kg|num(1) }} kg。
     实际速度用本期最后一天往前 28 天的称重趋势{% if proj.reason and not proj.projected_date %}；{{ proj.reason }}{% endif %}。
-    平均摄入只算完整记录日。
+    平均摄入只算记了饮食的日子。
   </p>
   {% endif %}
 </article>

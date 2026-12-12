@@ -282,7 +282,7 @@ def test_daily_and_period_inputs_include_vs_goals_and_energy_check(client):
         with new_session() as db:
             settings_store.save(db, Profile(sex="male", birth_year=1990, height_cm=180.0, activity="sedentary"))
             settings_store.save(db, Goals(target_weight_kg=75.0, kcal=1860.0, protein_g=153.0,
-                                          fat_g=68.0, carbs_g=159.0, complete_day_min_kcal=800.0))
+                                          fat_g=68.0, carbs_g=159.0))
             food = Food(name="任务十九测试套餐", name_norm="任务十九测试套餐", state="na", source="manual",
                         kcal=180.7, protein=16.3, fat=7.0, carbs=12.8)
             db.add(food)
@@ -321,9 +321,9 @@ def test_daily_and_period_inputs_include_vs_goals_and_energy_check(client):
             assert vs["fat"]["verdict"] == "在目标范围内（±10%）"
             assert vs["protein"]["protein_g_per_kg"] is not None
 
-            # 2. 每日回顾版（记录不完整）→ 整块不给
+            # 2. 吃得很少的一天：记了就如实对照目标，不当成漏记
             inc_in = report_service.build_daily_input(db, past_incomplete_day)
-            assert "vs_goals" not in inc_in["today"]
+            assert "vs_goals" in inc_in["today"]
 
             # 3. 每日今天版（完整记录）→ 有 vs_goals，无 energy_balance_check
             today_in = report_service.build_daily_input(db, today)

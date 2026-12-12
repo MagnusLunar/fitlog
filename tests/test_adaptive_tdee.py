@@ -39,19 +39,15 @@ def test_gaining_weight_means_tdee_below_intake():
     assert adaptive_tdee(intake, weights, START, END).tdee == pytest.approx(3000 - 0.03 * 7700)
 
 
-def test_incomplete_days_are_excluded_from_average_intake():
+def test_every_logged_day_counts_and_unlogged_days_are_skipped():
     intake = {d: 2200.0 for d in _days()}
     for d in _days()[:6]:
-        intake[d] = 300.0          # 这 6 天只记了一点：不算完整记录日
-    del intake[_days()[10]]        # 有一天完全没记
+        intake[d] = 300.0          # 记了但吃得少：如实计入，不当成漏记
+    del intake[_days()[10]]        # 有一天完全没记：不计入
     weights = {d: 80.0 for d in _days()}
-    result = adaptive_tdee(intake, weights, START, END, min_complete_kcal=800)
-    assert result.intake_days == 21
-    assert result.avg_intake == pytest.approx(2200)   # 没有被 300 kcal 的日子拉低
-    assert result.tdee == pytest.approx(2200)
-    # 阈值调低后，那 6 天也算进来
-    lowered = adaptive_tdee(intake, weights, START, END, min_complete_kcal=200)
-    assert lowered.intake_days == 27 and lowered.avg_intake < 2200
+    result = adaptive_tdee(intake, weights, START, END)
+    assert result.intake_days == 27
+    assert result.avg_intake == pytest.approx((300 * 6 + 2200 * 21) / 27)
 
 
 def test_regression_ignores_single_day_fluctuation():

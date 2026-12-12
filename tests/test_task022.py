@@ -122,7 +122,7 @@ def test_day_row_and_period_vs_daily_ai_input(client):
     row_done = report_service._day_row(d_done)
     assert row_today["in_progress"] is True
     assert "in_progress" not in row_done
-    assert "in_progress=true 的那一天还没结束，不计入 period_summary 的平均值、完整记录日和能量差核对。" in report_service._NOTES
+    assert "in_progress=true 的那一天还没结束，不计入 period_summary 的平均值、有记录天数和能量差核对。" in report_service._NOTES
 
     with new_session() as db:
         start, end = report_service.period_bounds("weekly", today)

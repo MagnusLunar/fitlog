@@ -32,7 +32,7 @@ from app.timeutil import date_span, today_local
 class DaySummary:
     day: date
     intake: Nutrition | None          # None = 这一天没有任何饮食记录
-    complete: bool                    # 摄入达到"完整记录日"的阈值
+    complete: bool                    # 当天有饮食记录（记下的就当作吃了的，不按多少判断漏记）
     exercise_kcal: float              # 运动消耗（按 MET × 体重 × 时长，页面上显示的值）
     exercise_for_balance: float       # 计入能量平衡的运动消耗（任务 060 起等于 exercise_kcal）
     exercises: list[Exercise] = field(default_factory=list)
@@ -49,7 +49,7 @@ class DaySummary:
 
     @property
     def counted(self) -> bool:
-        """计入周期平均和达标的日子（完整记录且这一天已经结束）。"""
+        """计入周期平均和达标的日子（有饮食记录且这一天已经结束）。"""
         return self.complete and not self.in_progress
 
 
@@ -104,7 +104,7 @@ def daily_summaries(db: Session, start: date, end: date, basis: EnergyBasis | No
         summary = DaySummary(
             day=day,
             intake=nutrition,
-            complete=nutrition is not None and nutrition.kcal >= goals.complete_day_min_kcal,
+            complete=nutrition is not None,
             exercise_kcal=sum(e.kcal for e in exercises),
             exercise_for_balance=sum(exercise_service.balance_kcal(e, basis.net_exercise) for e in exercises),
             exercises=exercises,
@@ -129,10 +129,8 @@ def adaptive(db: Session, end: date | None = None, window_days: int = ADAPTIVE_W
     """实测反推的 TDEE：默认取截至昨天的最近 28 天（今天还没吃完，不算）。"""
     end = end or (today_local() - timedelta(days=1))
     start = end - timedelta(days=window_days - 1)
-    goals = settings_store.load(db, Goals)
     intake = {day: n.kcal for day, n in diary_service.day_totals(db, start, end).items()}
-    return adaptive_tdee(intake, weight_service.all_weights(db), start, end,
-                         min_complete_kcal=goals.complete_day_min_kcal)
+    return adaptive_tdee(intake, weight_service.all_weights(db), start, end)
 
 
 def _mean(values: list[float]) -> float | None:
@@ -141,13 +139,13 @@ def _mean(values: list[float]) -> float | None:
 
 @dataclass
 class PeriodSummary:
-    """一段时间的汇总（周报 / 月报的汇总表，也发给 LLM）。平均摄入只统计完整记录日。"""
+    """一段时间的汇总（周报 / 月报的汇总表，也发给 LLM）。平均摄入只统计有饮食记录的日子。"""
 
     start: date
     end: date
     days: int
     logged_days: int                  # 有饮食记录的天数
-    complete_days: int                # 完整记录的天数
+    complete_days: int                # 有饮食记录的天数（已结束的）
     avg_intake_kcal: float | None
     avg_protein_g: float | None
     avg_fat_g: float | None
@@ -164,8 +162,8 @@ class PeriodSummary:
     weight_change: float | None
     avg_weight: float | None
     avg_tdee: float | None            # 公式估算的平均每日总消耗
-    avg_balance: float | None         # 平均能量差（负数 = 缺口），只统计已结束的完整记录日
-    in_progress_day: bool = False     # 传入的日子里包含今天（进行中，不计入饮食平均和完整记录天数）
+    avg_balance: float | None         # 平均能量差（负数 = 缺口），只统计已结束的有记录日
+    in_progress_day: bool = False     # 传入的日子里包含今天（进行中，不计入饮食平均和记录天数）
 
 
 def period_summary(days: list[DaySummary]) -> PeriodSummary:

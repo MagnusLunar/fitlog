@@ -60,14 +60,14 @@
     <li>
       <strong>实测反推</strong> = 平均每日摄入 − 体重变化速度 × 7700 kcal/kg，用你自己的记录倒推，饮食和体重记得越全越准。
       {% if adaptive.tdee is not none %}
-      最近 {{ adaptive.window_days }} 天：完整记录日平均摄入 {{ adaptive.avg_intake|num(0) }} kcal，体重趋势每周 {{ signed(adaptive.slope_kg_per_day * 7 * 1000) }} g
+      最近 {{ adaptive.window_days }} 天：有记录日平均摄入 {{ adaptive.avg_intake|num(0) }} kcal，体重趋势每周 {{ signed(adaptive.slope_kg_per_day * 7 * 1000) }} g
       → {{ adaptive.avg_intake|num(0) }} − ({{ (adaptive.slope_kg_per_day)|num(4) }} kg/天 × 7700) = <strong>{{ adaptive.tdee|num(0) }} kcal/天</strong>。
       {% else %}
       <span class="muted">目前算不出来：{{ adaptive.reason }}</span>
       {% endif %}
       {% if adaptive.warning %}<span class="notice warn">{{ adaptive.warning }}</span>{% endif %}
     </li>
-    <li class="muted">「完整记录日」指当天摄入不少于 {{ min_complete_kcal|num(0) }} kcal 的日子（可在设置的「目标」里调整）；记得不全的日子不参与平均。</li>
+    <li class="muted">平均摄入统计所有记了饮食的日子，记下的就当作吃了的；一条都没记的日子不参与平均。漏记会让结果偏差，记得越全越准。</li>
   </ul>
   </div>
 </article>
@@ -82,7 +82,7 @@
   <div class="meal-head">
     <h2>每日明细</h2>
     <span class="muted">
-      {% if period.avg_balance is not none %}完整记录日平均净差值 {{ signed(period.avg_balance) }} kcal（{{ period.complete_days }} 天{% if period.in_progress_day %}，不含今天{% endif %}）{% endif %}
+      {% if period.avg_balance is not none %}有记录日平均净差值 {{ signed(period.avg_balance) }} kcal（{{ period.complete_days }} 天{% if period.in_progress_day %}，不含今天{% endif %}）{% endif %}
     </span>
   </div>
   <div class="table-wrap bal-daily-desk">
@@ -98,7 +98,7 @@
         <tr>
           <td><a href="/diary?date={{ d.day.isoformat() }}">{{ d.day|md }}</a> <small class="muted">{{ d.day|weekday }}</small></td>
           <td class="num">
-            {% if d.intake %}{{ d.intake.kcal|num(0) }}{% if not d.complete and not d.in_progress %} <small class="muted" title="低于完整记录日的阈值">不完整</small>{% endif %}
+            {% if d.intake %}{{ d.intake.kcal|num(0) }}
             {% else %}<span class="muted">未记录</span>{% endif %}
           </td>
           <td class="num">{{ d.exercise_kcal|num(0) if d.exercise_kcal else '—' }}</td>
@@ -122,9 +122,8 @@
         <span class="bal-d-td num">{{ d.tdee|num(0) or '—' }}</span>
         <span class="bal-d-bal num">{% if d.in_progress %}<span class="muted">进行中</span>{% elif d.balance is not none and d.complete %}{{ signed(d.balance) }}{% else %}<span class="muted">—</span>{% endif %}</span>
       </div>
-      {% if d.weight is not none or (d.intake and not d.complete and not d.in_progress) %}
+      {% if d.weight is not none %}
       <div class="bal-d-sub muted num">
-        {% if d.intake and not d.complete and not d.in_progress %}<span class="bal-d-inc">不完整</span>{% endif %}
         {% if d.weight is not none %}体重 {{ d.weight|num }} kg{% endif %}
       </div>
       {% endif %}
@@ -136,6 +135,6 @@
           data-label-closed="展开全部（{{ days|length }} 天）" data-label-open="收起"
           aria-expanded="false">展开全部（{{ days|length }} 天）</button>
   {% endif %}
-  <p class="muted chart-note">净差值 = 摄入 − 总消耗（估算）。正数是盈余，负数是缺口；只对已结束的完整记录日计算（今天进行中，不计入平均）。单位 kcal。</p>
+  <p class="muted chart-note">净差值 = 摄入 − 总消耗（估算）。正数是盈余，负数是缺口；只对已结束的有记录日计算（今天进行中，不计入平均）。单位 kcal。</p>
 </article>
 {% endblock %}

@@ -34,7 +34,7 @@ def seeded(client):
         db.flush()
         for i in range(30):
             day = BASE + timedelta(days=i)
-            grams = 1000.0 if i != 20 else 150.0          # 第 20 天只记了 300 kcal：不完整
+            grams = 1000.0 if i != 20 else 150.0          # 第 20 天只吃了 300 kcal：照实计入
             if i != 25:                                    # 第 25 天完全没记
                 db.add(MealEntry(local_date=day, meal="lunch", food_id=food.id, food_name=food.name, grams=grams,
                                  kcal=200.0, protein=15.0, fat=6.0, carbs=21.5))
@@ -50,7 +50,7 @@ def seeded(client):
 def test_daily_summary_numbers(client, seeded):
     with new_session() as db:
         days = summary_service.daily_summaries(db, seeded, seeded + timedelta(days=29))
-    first, workout_day, partial, missing = days[0], days[3], days[20], days[25]
+    first, workout_day, low_day, missing = days[0], days[3], days[20], days[25]
     assert first.intake.kcal == pytest.approx(2000) and first.complete
     # BMR：男，80 kg（第一天的 7 日均值就是当天），180 cm，35 岁 → 10×80 + 6.25×180 − 5×35 + 5 = 1755
     assert first.bmr == pytest.approx(1755)
@@ -63,7 +63,7 @@ def test_daily_summary_numbers(client, seeded):
     avg = (80.0 + 79.95 + 79.9 + 79.85) / 4
     assert workout_day.weight_avg7 == pytest.approx(avg)
     assert workout_day.bmr == pytest.approx(10 * avg + 6.25 * 180 - 5 * 35 + 5)
-    assert partial.intake.kcal == pytest.approx(300) and not partial.complete
+    assert low_day.intake.kcal == pytest.approx(300) and low_day.complete   # 记了就算，不按多少猜漏记
     assert missing.intake is None and missing.balance is None and missing.tdee is not None
 
 
@@ -99,22 +99,22 @@ def test_period_summary(client, seeded):
     with new_session() as db:
         days = summary_service.daily_summaries(db, seeded, seeded + timedelta(days=29))
     p = summary_service.period_summary(days)
-    assert (p.days, p.logged_days, p.complete_days) == (30, 29, 28)
-    assert p.avg_intake_kcal == pytest.approx(2000)          # 不完整的那天不拉低平均
-    assert p.avg_protein_g == pytest.approx(150)
+    assert (p.days, p.logged_days, p.complete_days) == (30, 29, 29)
+    assert p.avg_intake_kcal == pytest.approx((2000 * 28 + 300) / 29)   # 吃得少的那天如实拉低平均
+    assert p.avg_protein_g == pytest.approx((150 * 28 + 22.5) / 29)
     assert p.macro_share["protein"] == pytest.approx(600 / (600 + 540 + 860) * 100)
     assert p.exercise_count == 2 and p.exercise_days == 2 and p.exercise_kcal_total == 840
     assert p.weight_change < 0 and p.weight_start == pytest.approx(80.0)
-    assert p.protein_per_kg == pytest.approx(150 / p.avg_weight)
+    assert p.protein_per_kg == pytest.approx(p.avg_protein_g / p.avg_weight)
     assert p.avg_balance < 0
 
 
 def test_adaptive_tdee_from_real_tables(client, seeded):
     with new_session() as db:
         result = summary_service.adaptive(db, end=seeded + timedelta(days=27))
-    # 摄入 2000，体重每天 −0.05 kg → 2000 + 0.05 × 7700 = 2385
-    assert result.tdee == pytest.approx(2385, abs=1)
-    assert result.intake_days == 26 and result.weight_days == 28   # 28 天里有 1 天不完整、1 天没记
+    # 平均摄入（含只吃 300 的那天），体重每天 −0.05 kg → 平均摄入 + 0.05 × 7700
+    assert result.tdee == pytest.approx((2000 * 26 + 300) / 27 + 385, abs=1)
+    assert result.intake_days == 27 and result.weight_days == 28   # 28 天里有 1 天没记
     with new_session() as db:
         none = summary_service.adaptive(db, end=date(2024, 1, 31))
     assert none.tdee is None and "至少需要 14 天" in none.reason

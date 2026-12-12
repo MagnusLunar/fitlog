@@ -53,12 +53,6 @@
         <input type="number" name="carbs_g" inputmode="decimal" step="1" min="0" max="2000" value="{{ goals.carbs_g|num }}">
       </label>
     </div>
-    <label>
-      <span class="fm-lbl-row">完整记录日的最低摄入（kcal）{{ info_btn('st-complete-tip', '完整记录日说明') }}</span>
-      <input type="number" name="complete_day_min_kcal" inputmode="decimal" step="50" min="0" max="5000"
-             value="{{ goals.complete_day_min_kcal|num(0) }}">
-      <small id="st-complete-tip" class="info-tip-panel mob-collapsible">当天记录的摄入达到这个值才算「完整记录」。记得不全的日子不参与平均摄入和实测 TDEE 的计算。默认 800。</small>
-    </label>
     <div class="grid">
       <label>
         <span class="fm-lbl-row">每日饮水目标（ml）{{ info_btn('st-water-tip', '饮水目标说明') }}</span>

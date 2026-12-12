@@ -11,22 +11,20 @@ from app import settings_store
 from app.db import get_db
 from app.services import diary as diary_service
 from app.services import exercise as exercise_service
-from app.settings_store import Goals
 from app.timeutil import month_range, parse_month, today_local
 
 router = APIRouter()
 
 
 def month_marks(db: Session, month: date) -> dict[str, dict]:
-    """{"2026-11-03": {"food": "complete" | "partial", "exercise": true}}；没有任何记录的日子不出现。
+    """{"2026-11-03": {"food": "complete", "exercise": true}}；没有任何记录的日子不出现。
 
-    food：complete = 当天摄入达到"完整记录日"的阈值；partial = 有饮食记录但没到阈值（记得不全）。
+    food：complete = 当天有饮食记录（记下的就当作吃了的，不按摄入多少判断漏没漏记）。
     """
     start, end = month_range(month)
-    threshold = settings_store.load(db, Goals).complete_day_min_kcal
     marks: dict[str, dict] = {}
     for day, total in diary_service.day_totals(db, start, end).items():
-        marks.setdefault(day.isoformat(), {})["food"] = "complete" if total.kcal >= threshold else "partial"
+        marks.setdefault(day.isoformat(), {})["food"] = "complete"
     for day in exercise_service.daily_kcal(db, start, end):
         marks.setdefault(day.isoformat(), {})["exercise"] = True
     return marks

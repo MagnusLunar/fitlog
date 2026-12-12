@@ -288,18 +288,18 @@ def test_page_has_day_check_script_and_dirty_hooks(client):
 # ---------------- 5. 统计口径（A2 / A3） ----------------
 
 def _stats_setup(db):
-    """2030-01-04 ~ 01-10：01-04 / 01-05 完整记录日，01-06 不完整，01-10 是进行中的今天。"""
+    """2030-01-04 ~ 01-10：01-04 / 01-05 / 01-06 有饮食记录（01-06 吃得少也照算），01-10 是进行中的今天。"""
     today = date(2030, 1, 10)
     _freeze(_local(2030, 1, 10, 12, 0))
     goals = settings_store.load(db, Goals)
-    settings_store.save(db, goals.model_copy(update={"complete_day_min_kcal": 800.0, "sodium_mg": 2000.0}))
+    settings_store.save(db, goals.model_copy(update={"sodium_mg": 2000.0}))
     salty = _food(db, "056咸", kcal=1000.0, sodium=3000.0)      # 每 100g 3000 mg
     mild = _food(db, "056淡", kcal=1000.0, sodium=500.0)
     light = _food(db, "056少", kcal=100.0, sodium=100.0)
-    diary_service.add_entry(db, date(2030, 1, 4), "lunch", salty, 100.0)    # 完整，钠 3000 超标
-    diary_service.add_entry(db, date(2030, 1, 5), "lunch", mild, 100.0)     # 完整，钠 500 达标
-    diary_service.add_entry(db, date(2030, 1, 6), "lunch", light, 100.0)    # 不完整（100 kcal），钠 100
-    diary_service.add_entry(db, today, "lunch", salty, 100.0)               # 今天：完整但进行中
+    diary_service.add_entry(db, date(2030, 1, 4), "lunch", salty, 100.0)    # 钠 3000 超标
+    diary_service.add_entry(db, date(2030, 1, 5), "lunch", mild, 100.0)     # 钠 500 达标
+    diary_service.add_entry(db, date(2030, 1, 6), "lunch", light, 100.0)    # 只吃了 100 kcal，也照实计入，钠 100
+    diary_service.add_entry(db, today, "lunch", salty, 100.0)               # 今天：进行中
     for day, ml in ((date(2030, 1, 4), 1000.0), (date(2030, 1, 5), 2000.0), (today, 3000.0)):
         db.add(WaterLog(local_date=day, ml=ml))
     db.commit()
@@ -314,7 +314,7 @@ class _P:
     exercise_count = 0
 
 
-def test_water_and_sodium_avg_exclude_today_and_incomplete_days(db):
+def test_water_and_sodium_avg_exclude_today(db):
     today = _stats_setup(db)
     start = date(2030, 1, 4)
     basis = summary_service.energy_basis(db)
@@ -322,10 +322,10 @@ def test_water_and_sodium_avg_exclude_today_and_incomplete_days(db):
     assert [d.in_progress for d in days][-1] is True
     t = dash.trend_summary(db, days, start, today, basis.goals, _P(), _W(), {"kcal": 0})
     assert t["water_avg"] == 1500 and t["water_days"] == 2      # (1000 + 2000) / 2，不含今天的 3000
-    assert t["sodium_avg"] == 1750 and t["sodium_days"] == 2    # (3000 + 500) / 2：不含不完整的 01-06 和今天
+    assert t["sodium_avg"] == 1200 and t["sodium_days"] == 3    # (3000 + 500 + 100) / 3：吃得少的 01-06 也算，不含今天
 
 
-def test_sodium_adherence_only_counts_complete_days(db):
+def test_sodium_adherence_counts_logged_days_except_today(db):
     today = _stats_setup(db)
     start = date(2030, 1, 4)
     basis = summary_service.energy_basis(db)
@@ -333,8 +333,8 @@ def test_sodium_adherence_only_counts_complete_days(db):
     sodium = dash.sodium_by_day(db, start, today)
     rows = {a.key: a for a in review_service.adherence(days, basis.goals, {}, sodium)}
     sod = rows["sodium"]
-    assert (sod.met, sod.total) == (1, 2)                       # 01-06 钠 100 虽低但没记全，不算达标；今天不计
-    assert sod.note == "完整记录日"
+    assert (sod.met, sod.total) == (2, 3)                       # 01-05、01-06 达标，01-04 超标；今天不计
+    assert sod.note == "有饮食记录的日子"
 
 
 # ---------------- 6. A7：AI 总结历史排序 ----------------

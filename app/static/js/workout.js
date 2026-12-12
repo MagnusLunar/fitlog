@@ -176,6 +176,15 @@
     else f.submit();
   }
 
+  function elapsedTimerMinutes() {
+    return Math.max(1, Math.round((Date.now() - timerStart) / 60000));
+  }
+
+  function fmtHoursMin(mins) {
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return h + " 小时" + (m ? " " + m + " 分钟" : "");
+  }
+
   document.addEventListener("submit", function (evt) {
     if (evt.defaultPrevented) return;
     var f = evt.target;
@@ -212,7 +221,6 @@
         }
       }
     }
-    delete f.dataset.untickedChecked;
     var duration = f.querySelector("input[name=duration]");
     var hasTimer = timerActive();
     if (f.dataset.durationConfirmed !== "1" && !hasTimer && duration && !duration.value.trim()
@@ -229,19 +237,86 @@
         if (res === "save") {
           f.dataset.durationConfirmed = "1";
           resubmit(f, submitter);
-        } else if (res === true) {
-          var details = duration.closest && duration.closest("details");
-          if (details) details.open = true;
-          duration.scrollIntoView({ behavior: "smooth", block: "center" });
-          duration.focus();
+        } else {
+          delete f.dataset.untickedChecked;
+          if (res === true) {
+            var details = duration.closest && duration.closest("details");
+            if (details) details.open = true;
+            duration.scrollIntoView({ behavior: "smooth", block: "center" });
+            duration.focus();
+          }
         }
       });
       return;
     }
+    // 任务 068：自动计时明显偏短或偏长时，保存前提示并可填写实际用时
+    if (f.dataset.timerChecked !== "1" && hasTimer) {
+      var summaryEl = document.getElementById("workout-summary");
+      var est = summaryEl ? parseInt(summaryEl.getAttribute("data-est-min") || "", 10) : 0;
+      if (est > 0) {
+        var tMin = elapsedTimerMinutes();
+        var tooShort = tMin < est * 0.5;
+        var tooLong = tMin > est * 3 && tMin > 180;
+        if (tooShort || tooLong) {
+          stop();
+          var hintEl = document.getElementById("duration-hint");
+          var hintBtn = (hintEl && !hintEl.hidden) ? hintEl.querySelector("[data-fill-value]") : null;
+          var hintVal = hintBtn ? parseInt(hintBtn.getAttribute("data-fill-value") || "", 10) : 0;
+          var prefill = (hintVal >= 1 && hintVal <= 600) ? hintVal : Math.min(600, Math.max(1, est));
+          confirmAsync({
+            title: tooShort ? ("计时只有 " + tMin + " 分钟") : ("计时 " + fmtHoursMin(tMin)),
+            message: tooShort
+              ? ("看起来是练完才记的。按记下的组数估算至少约 " + est + " 分钟。")
+              : ("可能页面一直开着没关。按记下的组数估算约 " + est + " 分钟。"),
+            input: {
+              value: String(prefill),
+              min: 1,
+              max: 600,
+              suffix: "分钟",
+              label: "实际用时（分钟）",
+              error: "请填写 1–600 的整数",
+            },
+            okLabel: "用这个时长保存",
+            extraLabel: "按估算",
+            cancelLabel: "计时没错，直接保存",
+            cancelValue: "timer",
+            danger: false,
+          }).then(function (res) {
+            if (res && res.action === "ok") {
+              if (duration) {
+                duration.value = res.value;
+                manualDuration = true;
+                syncMobileMeta();
+                renderTimer();
+              }
+              f.dataset.timerChecked = "1";
+              resubmit(f, submitter);
+            } else if (res === "extra") {
+              if (duration) duration.value = "";
+              f.dataset.skipTimer = "1";
+              f.dataset.durationConfirmed = "1";
+              f.dataset.timerChecked = "1";
+              resubmit(f, submitter);
+            } else if (res === "timer") {
+              f.dataset.timerChecked = "1";
+              resubmit(f, submitter);
+            } else {
+              delete f.dataset.untickedChecked;
+              delete f.dataset.durationConfirmed;
+            }
+          });
+          return;
+        }
+      }
+    }
+    var skipTimer = f.dataset.skipTimer === "1";
+    delete f.dataset.untickedChecked;
     delete f.dataset.durationConfirmed;
+    delete f.dataset.timerChecked;
+    delete f.dataset.skipTimer;
     // 真的要提交了：带上计时的分钟数；记下「正在保存」，保存成功跳走后由运动页清掉草稿
     var timerMin = f.querySelector("[data-wk-timer-min]");
-    if (timerMin) timerMin.value = hasTimer ? String(Math.max(1, Math.round((Date.now() - timerStart) / 60000))) : "";
+    if (timerMin) timerMin.value = (hasTimer && !skipTimer) ? String(elapsedTimerMinutes()) : "";
     leaving = true;
     try { window.sessionStorage.setItem("fitlog_wk_saving", draftKey()); } catch (e) { /* 忽略 */ }
   });

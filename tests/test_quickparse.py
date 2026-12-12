@@ -52,7 +52,6 @@ def test_space_separated_items_in_one_segment():
 @pytest.mark.parametrize("text", [
     "一个苹果",            # 没有数字
     "鸡蛋 2个",            # 不认识的单位
-    "牛奶 250ml",          # 体积不是重量
     "苹果 1",              # 没有单位的小数字更像个数
     "午饭吃了一碗牛肉面",
     "7分熟牛排",           # 数字是名称的一部分
@@ -137,3 +136,19 @@ def test_no_match():
     result = match_food("西兰花", FOODS)
     assert not result.exact and not result.similar
     assert not match_food("", FOODS).exact
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("牛奶 250ml", [("牛奶", 250)]),
+    ("可乐 330mL", [("可乐", 330)]),
+    ("豆浆 300毫升", [("豆浆", 300)]),
+    ("橙汁 1.5L", [("橙汁", 1500)]),
+    ("矿泉水 1升", [("矿泉水", 1000)]),
+    ("250ml 牛奶", [("牛奶", 250)]),
+    ("500毫升的酸奶", [("酸奶", 500)]),
+    ("糖烤板栗黑糖波波 500ml", [("糖烤板栗黑糖波波", 500)]),
+    ("鸡胸肉150g 牛奶250ml", [("鸡胸肉", 150), ("牛奶", 250)]),
+])
+def test_volume_units_as_grams(text, expected):
+    """任务 066：体积按 1 ml ≈ 1 g 换算。"""
+    assert _flat(text) == (expected, [])

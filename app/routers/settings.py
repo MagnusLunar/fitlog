@@ -309,14 +309,12 @@ def save_profile(
 # ---------- 目标 ----------
 
 def _goals_from_form(target_weight_kg, kcal, protein_g, fat_g, carbs_g, protein_per_kg,
-                     complete_day_min_kcal, water_ml="", sodium_mg="",
+                     water_ml="", sodium_mg="",
                      target_date="", weekly_loss_kg="", pace_mode="date") -> Goals:
     return Goals(
         **_pace_from_form(target_date, weekly_loss_kg, pace_mode),
         water_ml=parse_float(water_ml, "每日饮水目标", min_value=200, max_value=10000) or 2000.0,
         sodium_mg=parse_float(sodium_mg, "每日钠上限", min_value=200, max_value=10000) or 2000.0,
-        complete_day_min_kcal=parse_float(complete_day_min_kcal, "完整记录日的最低摄入",
-                                          min_value=0, max_value=5000) or 800.0,
         target_weight_kg=parse_float(target_weight_kg, "目标体重", min_value=20, max_value=400),
         kcal=parse_float(kcal, "每日热量目标", min_value=500, max_value=10000),
         protein_g=parse_float(protein_g, "蛋白质目标", min_value=0, max_value=1000),
@@ -335,7 +333,6 @@ def save_goals(
     fat_g: str = Form(""),
     carbs_g: str = Form(""),
     protein_per_kg: str = Form(""),
-    complete_day_min_kcal: str = Form(""),
     water_ml: str = Form(""),
     sodium_mg: str = Form(""),
     target_date: str = Form(""),
@@ -346,13 +343,12 @@ def save_goals(
 ):
     try:
         goals = _goals_from_form(target_weight_kg, kcal, protein_g, fat_g, carbs_g, protein_per_kg,
-                                 complete_day_min_kcal, water_ml, sodium_mg,
+                                 water_ml, sodium_mg,
                                  target_date, weekly_loss_kg, pace_mode)
     except FormError as exc:
         raw = {
             "target_weight_kg": target_weight_kg, "kcal": kcal, "protein_g": protein_g,
             "fat_g": fat_g, "carbs_g": carbs_g, "protein_per_kg": protein_per_kg,
-            "complete_day_min_kcal": complete_day_min_kcal,
             "water_ml": water_ml, "sodium_mg": sodium_mg,
             "target_date": target_date, "weekly_loss_kg": weekly_loss_kg, "pace_mode": pace_mode,
         }
@@ -410,7 +406,6 @@ def recommend(
         fat_g=rec.fat_g,
         carbs_g=rec.carbs_g if rec.carbs_g is not None else kept_carbs,
         protein_per_kg=per_kg,
-        complete_day_min_kcal=saved.complete_day_min_kcal,
         water_ml=saved.water_ml,
         sodium_mg=saved.sodium_mg,
         **pace,

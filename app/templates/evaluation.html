@@ -129,7 +129,7 @@
             <dd class="{{ 'bad' if r.weekly_loss_pct is not none and r.weekly_loss_pct > p.loss_rate_high }}">
               {% if r.weekly_loss_kg is not none %}每周 {{ '%+.2f'|format(-r.weekly_loss_kg) }} kg <small class="muted">（{{ r.weekly_loss_pct|num(2) }}% 体重）</small>{% else %}称重不足{% endif %}
               <small class="muted">上限 {{ p.loss_rate_high|num }}%</small></dd></div>
-          <div><dt>完整记录天数</dt><dd>{{ r.complete_days }} / {{ r.days }} 天</dd></div>
+          <div><dt>饮食记录天数</dt><dd>{{ r.complete_days }} / {{ r.days }} 天</dd></div>
         </dl>
         <p class="muted small-note">
           {% if r.strained %}热量、蛋白质或减重速度有超出阈值的项，力量停滞或下降时优先从恢复找原因。

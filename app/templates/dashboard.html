@@ -220,11 +220,11 @@
     </div>
     {% if period.avg_intake_kcal is not none %}
     <div class="sum-val num">{{ period.avg_intake_kcal|num(0) }} <small>kcal/天</small></div>
-    <div class="sum-sub">完整记录 {{ period.complete_days }} 天{% if goals.kcal %} · 目标 {{ goals.kcal|num(0) }}{% if trends.intake_over_days %} · 超标 10% 共 {{ trends.intake_over_days }} 天{% endif %}{% endif %}</div>
+    <div class="sum-sub">记录 {{ period.complete_days }} 天{% if goals.kcal %} · 目标 {{ goals.kcal|num(0) }}{% if trends.intake_over_days %} · 超标 10% 共 {{ trends.intake_over_days }} 天{% endif %}{% endif %}</div>
     {% if trends.intake_spark %}<div class="sum-viz">{{ spark_bars(trends.intake_spark) }}</div>{% endif %}
     {% else %}
     <div class="sum-val">—</div>
-    <div class="sum-sub">{% if period.logged_days %}{{ range_prefix }}有 {{ period.logged_days }} 天记录，未达完整记录门槛{% else %}{{ range_prefix }}还没有饮食记录{% endif %}</div>
+    <div class="sum-sub">{{ range_prefix }}还没有饮食记录</div>
     {% if trends.intake_spark %}<div class="sum-viz">{{ spark_bars(trends.intake_spark) }}</div>{% endif %}
     {% endif %}
   </a>
@@ -237,7 +237,7 @@
     </div>
     {% if period.avg_balance is not none %}
     <div class="sum-val num">{{ signed(period.avg_balance) }} <small>kcal/天</small></div>
-    <div class="sum-sub">完整记录日平均 · {{ trends.deficit_days }} 天缺口、{{ trends.surplus_days }} 天盈余</div>
+    <div class="sum-sub">有记录日平均 · {{ trends.deficit_days }} 天缺口、{{ trends.surplus_days }} 天盈余</div>
     {% if trends.balance_spark %}<div class="sum-viz">{{ spark_balance(trends.balance_spark) }}</div>{% endif %}
     {% else %}
     <div class="sum-val">—</div>
@@ -285,11 +285,11 @@
     </div>
     {% if trends.sodium_avg is not none %}
     <div class="sum-val num">{{ trends.sodium_avg|num(0) }} <small>mg/天</small></div>
-    <div class="sum-sub">{{ range_prefix }}按 {{ trends.sodium_days }} 个完整记录日 · 上限 {{ goals.sodium_mg|num(0) }} mg</div>
+    <div class="sum-sub">{{ range_prefix }}按 {{ trends.sodium_days }} 个有记录日 · 上限 {{ goals.sodium_mg|num(0) }} mg</div>
     {% if trends.sodium_spark %}<div class="sum-viz">{{ spark_bars(trends.sodium_spark) }}</div>{% endif %}
     {% else %}
     <div class="sum-val">—</div>
-    <div class="sum-sub">{{ range_prefix }}还没有带钠数据的完整记录日</div>
+    <div class="sum-sub">{{ range_prefix }}还没有带钠数据的记录日</div>
     {% endif %}
   </a>
 

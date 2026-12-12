@@ -180,7 +180,7 @@ def reports_page(request: Request, kind: str = "weekly", date: str = "", db: Ses
              ("按周几对齐" if kind == "weekly" else "按几号对齐") + "，淡色是上期" + ("，虚线为每日目标" if goals.kcal else ""),
              compare_chart(kind, shown, previous, goals), False),
             ("macros", "三大营养素", "按提供的热量堆叠：蛋白质 ×4、脂肪 ×9、碳水 ×4 kcal/g", macro_chart(shown), False),
-            ("balance", "每日能量差", "摄入 − 估算总消耗，向下是缺口；只画完整记录日", dash.balance_chart(shown), False),
+            ("balance", "每日能量差", "摄入 − 估算总消耗，向下是缺口；只画有记录的日子", dash.balance_chart(shown), False),
             ("exercise", "运动消耗" if kind == "monthly" else "每日运动消耗", "按 MET 法估算（手表实测值除外）",
              exercise_chart(shown), True),
         ],

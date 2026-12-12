@@ -1,5 +1,5 @@
 {#- 合计；预览请求时用 oob 顺带更新每个动作的"约 x 分钟 · y kcal" -#}
-<div id="workout-summary" class="workout-summary">
+<div id="workout-summary" class="workout-summary"{% if result %} data-est-min="{{ result.minutes|round(0)|int }}"{% endif %}>
   {% if result %}
   <p class="summary-line">
     合计：{{ wf.entries|length }} 个动作 · {{ result.work_sets }} 个正式组

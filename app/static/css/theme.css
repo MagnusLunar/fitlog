@@ -7504,34 +7504,14 @@ select.gen-select:not([multiple]):not([size]) { background-image: none; padding:
 
 .plans-cal-legend .lg-unit { color: var(--ink3); }
 
-/* A12 饮食页饮水卡：「+默认量」按钮长按改量（和 ＋ 面板同一套逻辑）；展开区不再重复按钮和大号数字 */
+/* A12 饮食页饮水卡：「+默认量」按钮禁用长按选中；展开区不再重复按钮和大号数字 */
 #diary-water [data-plus-water] {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .water-total-tip { font-size: 0.78rem; white-space: nowrap; }
-#diary-water .plus-water-edit { margin: 10px 0 0; padding: 0; background: transparent; border-radius: 0; flex-basis: 100%; }
-#diary-water .plus-water-edit[hidden] { display: none; }
-#diary-water .plus-water-row { display: flex; align-items: center; gap: 8px; }
-#diary-water .plus-water-input {
-  flex: 0 1 8rem; min-width: 0; width: auto; height: 38px; margin: 0; padding: 0 10px;
-  font-size: 16px; font-weight: 900; text-align: right; color: var(--ink);
-  background: #E4EDF8; border: 2px solid transparent; border-radius: 12px; box-shadow: none;
-}
-#diary-water .plus-water-input:focus { border-color: var(--water); background: var(--card); }
-#diary-water .plus-water-unit { font-size: 13px; font-weight: 800; color: var(--ink2); flex: none; }
-#diary-water .plus-water-go {
-  flex: none; width: auto; height: 38px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px;
-  background: var(--water); color: #fff; font-size: 14px; font-weight: 900; box-shadow: none;
-}
-#diary-water .plus-water-x {
-  flex: none; width: 38px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 12px;
-  background: transparent; color: var(--ink2); font-size: 22px; line-height: 1; box-shadow: none;
-}
-#diary-water .plus-water-err { margin: 6px 2px 0; font-size: 12.5px; font-weight: 800; color: var(--warn); }
-#diary-water .plus-water-tip { margin: 4px 2px 0; font-size: 11.5px; font-weight: 600; color: var(--ink3); }
 @media (max-width: 640px) {
-  /* 手机：紧凑行里已经有「+默认量」和「x / 目标 ml」，展开区只留白水 / 饮品拆分和改总量 */
+  /* 手机：紧凑行里已经有「+默认量」和「x / 目标 ml」，展开区只留白水 / 饮品拆分、常用杯量、自定义与改总量 */
   body.page-diary #diary-water .water-quick-chip,
   body.page-diary #diary-water.is-expanded .water-bar-value,
   body.page-diary #diary-water.is-expanded .water-bar-info > .muted { display: none; }
@@ -7733,3 +7713,68 @@ button.pqty-again { background: var(--field); color: var(--ink); }
   .diary-add-sheet:has(textarea:focus, input:focus) .md-sheet-copy-row { visibility: hidden; }
 }
 .llm-connect-row .htmx-indicator:not(.htmx-request) { display: none; }
+
+/* ---------- 饮食页饮水卡：常用杯量 + 自定义量 + 折叠改当天总量（任务 067） ---------- */
+#diary-water .water-presets {
+  flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+}
+#diary-water .water-custom {
+  flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+}
+#diary-water .water-custom-input {
+  width: 5.2rem; height: auto; margin: 0; padding: 0.25rem 0.6rem;
+  font-size: 0.8rem; font-weight: 700; text-align: center; color: var(--ink);
+  background: #F0F5FB; border: 1.5px solid #D3E2F4; border-radius: 999px; box-shadow: none;
+}
+#diary-water .water-custom-input:focus { border-color: var(--water); background: var(--card); outline: none; }
+#diary-water .water-custom-unit { font-size: 0.78rem; font-weight: 700; color: var(--ink2); }
+#diary-water .water-custom-err {
+  flex: 1 1 100%; margin: 0.1rem 0 0; font-size: 0.78rem; font-weight: 700; color: var(--warn);
+}
+#diary-water .water-custom-err[hidden] { display: none; }
+#diary-water .water-total-details { flex: 1 1 100%; margin-top: 0.1rem; }
+#diary-water .water-total-details summary {
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  font-size: 0.76rem; font-weight: 700; color: var(--ink3);
+  cursor: pointer; list-style: none; user-select: none;
+}
+#diary-water .water-total-details summary::-webkit-details-marker,
+#diary-water .water-total-details summary::after { display: none; content: none; }
+#diary-water .water-total-details summary:hover { color: var(--ink2); }
+#diary-water .water-total-details summary span { display: inline-block; transition: transform 0.15s ease; }
+#diary-water .water-total-details[open] summary span { transform: rotate(90deg); }
+#diary-water .water-total-details .water-total { margin: 0.4rem 0 0; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  body.page-diary #diary-water.is-expanded .water-bar-main { gap: 8px; }
+  body.page-diary #diary-water .water-presets { gap: 5px; }
+  body.page-diary #diary-water .water-presets button.chip { padding: 5px 10px; font-size: 12.5px; }
+  body.page-diary #diary-water .water-custom { gap: 6px; }
+  body.page-diary #diary-water .water-custom-input { width: 5.5rem; padding: 5px 10px; font-size: 14px; }
+  body.page-diary #diary-water .water-custom button.chip { padding: 5px 12px; font-size: 12.5px; }
+}
+
+/* ---------- 确认框可选数字输入（任务 068：训练用时异常提示） ---------- */
+.aconf-field { margin: -4px 0 18px; }
+.aconf-field[hidden] { display: none; }
+.aconf-input-row {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+input.aconf-input[type="text"] {
+  flex: none; width: 6.8rem; height: auto; margin: 0; padding: 10px 12px;
+  font-size: 1.25rem; font-weight: 800; text-align: center;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+  background: var(--bg); border: 1.5px solid #DED7CE; border-radius: 14px;
+  box-shadow: none;
+}
+input.aconf-input[type="text"]:focus {
+  border-color: var(--food); background: var(--card); outline: none;
+  box-shadow: 0 0 0 3px var(--food-tint);
+}
+.aconf-suffix { flex: none; white-space: nowrap; font-size: 0.94rem; font-weight: 700; color: var(--ink2); }
+.aconf-suffix[hidden] { display: none; }
+.aconf-err {
+  margin: 6px 0 0; font-size: 0.8rem; font-weight: 700; color: #C93B47; line-height: 1.35;
+}
+.aconf-err[hidden] { display: none; }
+dialog.aconf-dialog.has-input .aconf-acts { flex-direction: column; gap: 8px; }
+dialog.aconf-dialog.has-input button.aconf-btn { flex: none; width: 100%; }

@@ -179,7 +179,7 @@ def intake_chart(days: list[DaySummary], goals: Goals) -> dict | None:
 
 
 def balance_chart(days: list[DaySummary]) -> dict | None:
-    """每日能量差 = 摄入 − 估算总消耗，只画已结束的完整记录日（今天不画）。缺口和盈余分成两组，各用一个颜色。"""
+    """每日能量差 = 摄入 − 估算总消耗，只画已结束的有记录日（今天不画）。缺口和盈余分成两组，各用一个颜色。"""
     values = [_r(d.balance) if (d.counted and d.balance is not None) else None for d in days]
     if not any(v is not None for v in values):
         return None
@@ -401,7 +401,7 @@ def trend_summary(
     water_avg = round(sum(water_logged) / len(water_logged)) if water_logged else None
     water_spark = spark_bars_data(water_vals, default_color="var(--water)", ref=goals.water_ml, compact_nonzero=True)
 
-    # 6. 钠（图只画有数据的天；日均只算已结束的完整记录日：没记全的日子钠当然低，今天还没过完）
+    # 6. 钠（图只画有数据的天；日均只算已结束的有记录日，今天还没过完）
     sodium_map = sodium_by_day(db, start, today)
     sodium_vals = [sodium_map.get(d) for d in span]
     sodium_logged = [v for d, v in zip(days, sodium_vals) if d.counted and v is not None and v > 0]

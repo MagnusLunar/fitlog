@@ -95,8 +95,8 @@
           {{ row('平均脂肪', period.avg_fat_g, previous.avg_fat_g, 0, ' g') }}
           {{ row('平均碳水', period.avg_carbs_g, previous.avg_carbs_g, 0, ' g') }}
           <tr>
-            <th scope="row">完整记录天数</th>
-            <td class="num">{% if period.days %}{{ period.complete_days }} 天 / {{ period.days }}{% else %}—{% endif %}{% if period.in_progress_day %}{{ info_btn('r-inprog-tip', '完整记录天数说明') }}<small class="muted sub-note r-desk-only">今天进行中，不计入</small>{% endif %}</td>
+            <th scope="row">记录天数</th>
+            <td class="num">{% if period.days %}{{ period.complete_days }} 天 / {{ period.days }}{% else %}—{% endif %}{% if period.in_progress_day %}{{ info_btn('r-inprog-tip', '记录天数说明') }}<small class="muted sub-note r-desk-only">今天进行中，不计入</small>{% endif %}</td>
             <td class="num muted">{% if previous.days %}{{ previous.complete_days }} 天 / {{ previous.days }}{% else %}—{% endif %}</td>
             <td class="num">{% if period.days and previous.days %}<span class="r-delta">{{ signed(period.complete_days - previous.complete_days, 0, ' 天') }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           </tr>
@@ -115,7 +115,7 @@
       </table>
     </div>
     {% if period.in_progress_day %}
-    <p id="r-inprog-tip" class="muted info-tip-panel mob-collapsible r-mob-only" data-info-panel>完整记录天数：今天进行中，不计入。</p>
+    <p id="r-inprog-tip" class="muted info-tip-panel mob-collapsible r-mob-only" data-info-panel>记录天数：今天进行中，不计入。</p>
     {% endif %}
   </article>
 
@@ -150,7 +150,7 @@
       <summary class="r-notes-head">计算说明</summary>
       <ul>
         {% if same_days %}<li>本{{ period_name }}还没结束，上期也只取前 {{ previous.days }} 天来比，整期的对比等本{{ period_name }}结束后再看。</li>{% endif %}
-        <li>平均摄入、营养素和能量差只统计完整记录日（当天摄入 ≥ {{ goals.complete_day_min_kcal|num(0) }} kcal）。能量差为负是缺口。</li>
+        <li>平均摄入、营养素和能量差只统计记了饮食的日子，记下的就当作吃了的。能量差为负是缺口。</li>
         {% if period.protein_per_kg %}<li>本期蛋白质约 <strong>{{ period.protein_per_kg|num(2) }} g/kg</strong>。</li>{% endif %}
         <li>实测反推的总消耗：{% if adaptive.tdee is not none %}<strong>{{ adaptive.tdee|num(0) }} kcal/天</strong>（最近 {{ adaptive.window_days }} 天，{{ adaptive.intake_days }} 天完整饮食记录、{{ adaptive.weight_days }} 次体重）{% else %}数据不足，{{ adaptive.reason }}{% endif %}</li>
       </ul>
@@ -218,7 +218,7 @@
         <tr>
           <td><a href="/diary?date={{ d.day.isoformat() }}">{{ d.day|md }}</a> <small class="muted">{{ d.day|weekday }}</small></td>
           {% if d.intake %}
-          <td class="num">{{ d.intake.kcal|num(0) }}{% if not d.complete and not d.in_progress %} <small class="muted">不完整</small>{% endif %}</td>
+          <td class="num">{{ d.intake.kcal|num(0) }}</td>
           <td class="num">{{ d.intake.protein|num(0) }}</td><td class="num">{{ d.intake.fat|num(0) }}</td><td class="num">{{ d.intake.carbs|num(0) }}</td>
           {% else %}
           <td class="num muted" colspan="4">未记录</td>
@@ -237,7 +237,7 @@
     <li class="r-daily-item{{ ' is-extra' if loop.index > 7 }}">
       <div class="r-d-top">
         <a class="r-d-day" href="/diary?date={{ d.day.isoformat() }}">{{ d.day|md }} <small>{{ d.day|weekday }}</small></a>
-        <span class="r-d-intake num">{% if d.intake %}<strong>{{ d.intake.kcal|num(0) }}</strong><small> kcal</small>{% if not d.complete and not d.in_progress %}<span class="r-d-inc">不完整</span>{% endif %}{% else %}<span class="muted">无记录</span>{% endif %}</span>
+        <span class="r-d-intake num">{% if d.intake %}<strong>{{ d.intake.kcal|num(0) }}</strong><small> kcal</small>{% else %}<span class="muted">无记录</span>{% endif %}</span>
         <span class="r-d-bal num">{% if d.in_progress %}<span class="muted">进行中</span>{% elif d.complete %}{{ signed(d.balance) }}{% else %}<span class="muted">—</span>{% endif %}</span>
         <span class="r-d-wt num">{% if d.weight is not none %}{{ d.weight|num(1) }}<small> kg</small>{% else %}<span class="muted">—</span>{% endif %}</span>
       </div>

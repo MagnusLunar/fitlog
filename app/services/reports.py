@@ -208,14 +208,14 @@ def _body_change_row(c: review_service.BodyChange, digits: int) -> dict:
 
 _DAILY_NOTES = [
     "所有数值由程序计算；带 est 的是估算值",
-    "complete=false 表示当天饮食记录不完整，不代表吃得少",
+    "complete=false 表示当天没有饮食记录，不代表没吃；记了的日子按记录如实计算",
     "balance_kcal = 摄入 − 估算总消耗，负数为缺口",
-    "平均摄入和平均能量差只统计完整记录日",
+    "平均摄入和平均能量差只统计有饮食记录的日子",
 ]
 
 _NOTES = [
     *_DAILY_NOTES,
-    "in_progress=true 的那一天还没结束，不计入 period_summary 的平均值、完整记录日和能量差核对。",
+    "in_progress=true 的那一天还没结束，不计入 period_summary 的平均值、有记录天数和能量差核对。",
 ]
 
 
@@ -295,7 +295,7 @@ def _energy_balance_check(period: PeriodSummary) -> tuple[dict | None, str | Non
     """
     if period.complete_days < ENERGY_BALANCE_MIN_COMPLETE_DAYS:
         return None, (
-            f"未生成能量差与体重变化核对：本期完整记录日只有 {period.complete_days} 天"
+            f"未生成能量差与体重变化核对：本期有饮食记录的日子只有 {period.complete_days} 天"
             f"（至少需要 {ENERGY_BALANCE_MIN_COMPLETE_DAYS} 天）"
         )
     if period.avg_balance is None:

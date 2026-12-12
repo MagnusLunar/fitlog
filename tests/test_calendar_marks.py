@@ -1,4 +1,4 @@
-"""日期月历的标记接口：记录完整 / 记得不全 / 有运动。"""
+"""日期月历的标记接口：有饮食记录 / 有运动。"""
 
 from datetime import date
 
@@ -13,12 +13,12 @@ def _meal(day, grams):
     return MealEntry(local_date=day, meal="lunch", food_name="测试饭", grams=grams, kcal=200, protein=10, fat=5, carbs=20)
 
 
-def test_marks_complete_partial_and_exercise(client, anon_client):
+def test_marks_food_and_exercise(client, anon_client):
     with new_session() as db:
         db.add_all([
-            _meal(date(2019, 3, 4), 500),                      # 1000 kcal：记录完整（默认阈值 800）
-            _meal(date(2019, 3, 5), 100),                      # 200 kcal：记得不全
-            _meal(date(2019, 3, 6), 300), _meal(date(2019, 3, 6), 200),   # 合计 1000：完整
+            _meal(date(2019, 3, 4), 500),                      # 1000 kcal
+            _meal(date(2019, 3, 5), 100),                      # 200 kcal：吃得少也算有记录，不分完整 / 不全
+            _meal(date(2019, 3, 6), 300), _meal(date(2019, 3, 6), 200),
             Exercise(local_date=date(2019, 3, 6), source="manual", name="跑步", kcal=300),
             Exercise(local_date=date(2019, 3, 9), source="manual", name="力量", kcal=200),
             _meal(date(2019, 4, 1), 500),                      # 下个月的不算
@@ -28,7 +28,7 @@ def test_marks_complete_partial_and_exercise(client, anon_client):
     assert data["month"] == MONTH and len(data["today"]) == 10
     assert data["days"] == {
         "2019-03-04": {"food": "complete"},
-        "2019-03-05": {"food": "partial"},
+        "2019-03-05": {"food": "complete"},
         "2019-03-06": {"food": "complete", "exercise": True},
         "2019-03-09": {"exercise": True},
     }

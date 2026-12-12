@@ -62,13 +62,12 @@ ADAPTIVE_WINDOW_DAYS = 28
 ADAPTIVE_MIN_INTAKE_DAYS = 14
 ADAPTIVE_MIN_WEIGHT_DAYS = 4   # 每周称一次，28 天正好 4 次
 ADAPTIVE_MIN_WEIGHT_SPAN = 10
-DEFAULT_COMPLETE_DAY_KCAL = 800.0
 
 
 @dataclass(frozen=True)
 class AdaptiveTDEE:
     tdee: float | None            # None = 数据不足
-    intake_days: int              # 用到的"完整记录日"天数
+    intake_days: int              # 用到的有饮食记录的天数
     weight_days: int              # 用到的体重记录数
     window_days: int
     avg_intake: float | None
@@ -82,8 +81,6 @@ def adaptive_tdee(
     weights: Mapping[date, float],
     start: date,
     end: date,
-    *,
-    min_complete_kcal: float = DEFAULT_COMPLETE_DAY_KCAL,
 ) -> AdaptiveTDEE:
     """用实际数据反推每日总消耗（"实测反推"的 TDEE）。
 
@@ -92,14 +89,14 @@ def adaptive_tdee(
 
         TDEE = 平均每日摄入 − 体重变化速度(kg/天) × 7700
 
-    - 平均摄入只统计 [start, end] 内的"完整记录日"（当天摄入 ≥ min_complete_kcal）。
-      漏记或只记了一两样的日子会把平均值拉低，所以不计入；这等于假设这些日子吃得和其他日子差不多。
+    - 平均摄入统计 [start, end] 内所有有饮食记录的日子：记下的就当作吃了的，不按摄入多少去猜漏没漏记
+      （吃得少的人、暴食和节食交替的人，按多少来判断都会误判）。一条都没记的日子不计入。
     - 体重变化速度用窗口内体重记录的线性回归斜率，而不是"末 − 首"：
       体重每天有 ±1 kg 的水分波动，回归能把它平均掉。
-    - 需要至少 14 个完整记录日，以及至少 4 次、前后跨度至少 10 天的体重记录；不够就不给结果。
+    - 需要至少 14 个有饮食记录的日子，以及至少 4 次、前后跨度至少 10 天的体重记录；不够就不给结果。
     """
     window_days = (end - start).days + 1
-    complete = {d: v for d, v in intake_kcal.items() if start <= d <= end and v >= min_complete_kcal}
+    complete = {d: v for d, v in intake_kcal.items() if start <= d <= end}
     in_window = {d: v for d, v in weights.items() if start <= d <= end}
 
     def insufficient(reason: str) -> AdaptiveTDEE:
@@ -107,7 +104,7 @@ def adaptive_tdee(
 
     if len(complete) < ADAPTIVE_MIN_INTAKE_DAYS:
         return insufficient(
-            f"最近 {window_days} 天里完整记录饮食的只有 {len(complete)} 天，至少需要 {ADAPTIVE_MIN_INTAKE_DAYS} 天。")
+            f"最近 {window_days} 天里记录了饮食的只有 {len(complete)} 天，至少需要 {ADAPTIVE_MIN_INTAKE_DAYS} 天。")
     if len(in_window) < ADAPTIVE_MIN_WEIGHT_DAYS:
         return insufficient(
             f"最近 {window_days} 天里只有 {len(in_window)} 次体重记录，至少需要 {ADAPTIVE_MIN_WEIGHT_DAYS} 次。")

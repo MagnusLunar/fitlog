@@ -62,14 +62,14 @@ def test_weekly_review_period_and_comparison(client, seeded):
     html = _weekly(client).text
     assert "周回顾" in html and f"{md_text(date(2025, 3, 3))} ~ {md_text(date(2025, 3, 9))}" in html
     assert "这个周期还没有结束" not in html and "查看本周" in html
-    # 本期对上期：平均摄入只统计 5 个完整记录日（周六 400 kcal 不完整、周日没记）
-    assert "本期对上期" in html and "1900 kcal" in html and "2200 kcal" in html and "−300 kcal" in html
-    assert "5 天 / 7" in html and "7 天 / 7" in html
+    # 本期对上期：平均摄入统计 6 个有记录的日子（周六只吃 400 kcal 也照算，周日没记）
+    assert "本期对上期" in html and "1650 kcal" in html and "2200 kcal" in html and "−550 kcal" in html
+    assert "6 天 / 7" in html and "7 天 / 7" in html
     assert "2 次" in html and "8420 kg" in html and "820 kcal" in html and "2h" in html
-    # 平均蛋白质 = 1900 × 8% = 152 g；本周平均体重 81.0 → 1.88 g/kg
-    assert "152 g" in html and "1.88 g/kg" in html
+    # 平均蛋白质 = 1650 × 8% = 132 g；本周平均体重 81.0 → 1.63 g/kg
+    assert "132 g" in html and "1.63 g/kg" in html
     assert "实测反推的总消耗" in html
-    assert "每日数据" in html and html.count("未记录") == 1 and "不完整" in html
+    assert "每日数据" in html and html.count("未记录") == 1 and "不完整" not in html
     assert "7 日均值" not in html and "最好" not in html
     # 不再在这一页放 AI 评估，只留一个去 AI 总结页的链接
     assert "/ai?kind=weekly&amp;start=2025-03-03" in html and "生成 AI 评估" not in html
@@ -77,9 +77,9 @@ def test_weekly_review_period_and_comparison(client, seeded):
 
 def test_adherence_days(client, seeded):
     html = _weekly(client).text
-    # 热量 2000 ±10% = 1800–2200；蛋白质 ≥ 150 × 90% = 135 g：5 个完整记录日都达标（不完整的周六不计）
-    assert re.search(r"热量达标</div>\s*<div class=\"stat-value\">5 <small>/ 5 天", html)
-    assert re.search(r"蛋白质达标</div>\s*<div class=\"stat-value\">5 <small>/ 5 天", html)
+    # 热量 2000 ±10% = 1800–2200；蛋白质 ≥ 150 × 90% = 135 g：6 个有记录的日子，只吃 400 的周六两项都不达标
+    assert re.search(r"热量达标</div>\s*<div class=\"stat-value\">5 <small>/ 6 天", html)
+    assert re.search(r"蛋白质达标</div>\s*<div class=\"stat-value\">5 <small>/ 6 天", html)
     assert "1800–2200 kcal" in html and "不低于 135 g" in html
     # 饮水：周期内每天都算，没记的按 0；钠：这些食物没有钠数据，显示灰色「—」与小字说明
     assert re.search(r"饮水达标</div>\s*<div class=\"stat-value\">0 <small>/ 7 天", html)
@@ -173,9 +173,9 @@ def test_weekly_charts_are_built_from_the_same_numbers(client, seeded):
     assert "chart-exercise-weeks" not in _weekly(client).text                                   # 只有月回顾能切换到每周
     assert charts["exercise"]["series"][0]["slot"] == 3
 
-    # 每日能量差：缺口和盈余分两组；不完整 / 没记的日子不画
+    # 每日能量差：缺口和盈余分两组；没记的日子不画（只吃 400 的周六照画）
     deficit, surplus = (s["data"] for s in charts["balance"]["series"])
-    assert deficit[5] is None and deficit[6] is None and surplus == [None] * 7
+    assert deficit[5] is not None and deficit[6] is None and surplus == [None] * 7
     # 周一：BMR = 10 × 81.6 + 6.25 × 180 − 5 × 35 + 5 = 1771；总消耗 = 1771 × 1.2 = 2125.2；1900 − 2125.2 = −225
     assert deficit[0] == pytest.approx(1900 - (10 * 81.6 + 1125 - 175 + 5) * 1.2, abs=1)
     assert deficit[1] < deficit[0]                                # 周二有训练，缺口更大
@@ -332,14 +332,14 @@ def test_generate_weekly_summary(client, seeded, fake_llm, girths):
                                         "fat_g": 60.0, "carbs_g": 215.0}
     summary, previous = data["period_summary"], data["previous_period_summary"]
     assert (summary["start"], summary["end"]) == ("2025-03-03", "2025-03-09")
-    assert summary["avg_intake_kcal"] == 1900 and summary["complete_log_days"] == 5 and summary["workouts"] == 2
-    assert summary["avg_protein_g"] == 152 and summary["avg_protein_g_per_kg"] == 1.88
+    assert summary["avg_intake_kcal"] == 1650 and summary["complete_log_days"] == 6 and summary["workouts"] == 2
+    assert summary["avg_protein_g"] == 132 and summary["avg_protein_g_per_kg"] == 1.63
     assert summary["training_volume_kg"] == 8420 and summary["weight_change_kg"] == pytest.approx(-0.6)
     assert previous["avg_intake_kcal"] == 2200 and previous["start"] == "2025-02-24"
     rows = data["daily_rows"]
     assert len(rows) == 7 and rows[0]["date"] == "2025-03-03" and rows[0]["weekday"] == "周一"
     assert rows[0]["intake_kcal"] == 1900 and rows[0]["protein_g"] == 152 and rows[0]["complete"] is True
-    assert rows[5]["complete"] is False and rows[6]["intake_kcal"] is None      # 漏记的天如实标出
+    assert rows[5]["complete"] is True and rows[6]["complete"] is False and rows[6]["intake_kcal"] is None   # 吃得少照算，没记的天标出
     push, badminton = data["workouts"]
     assert push == {"date": "2025-03-04", "name": "Push", "source": "历史导入", "duration_min": 60, "kcal": 380,
                     "kcal_is_estimate": True, "work_sets": 17, "volume_kg": 8420,

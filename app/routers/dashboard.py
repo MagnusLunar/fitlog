@@ -202,5 +202,4 @@ def balance_page(request: Request, range: str = DEFAULT_BALANCE_RANGE, db: Sessi
         base_tdee=(current.bmr * factor) if current.bmr else None,
         period=summary_service.period_summary(days),
         adaptive=summary_service.adaptive(db),
-        min_complete_kcal=basis.goals.complete_day_min_kcal,
     )

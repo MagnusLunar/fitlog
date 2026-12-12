@@ -238,8 +238,6 @@ class Goals(SettingsGroup):
     carbs_g: float | None = None
     # "按体重自动推荐"使用的蛋白质系数（g/kg）
     protein_per_kg: float = 1.8
-    # 当天摄入达到这个值才算"完整记录日"（用于自适应 TDEE 和报告里的平均值）
-    complete_day_min_kcal: float = 800.0
     # 每日饮水目标（ml）和钠摄入上限（mg）。2000 mg 钠 ≈ 5 g 盐，是 WHO 建议的成人上限。
     water_ml: float = 2000.0
     sodium_mg: float = 2000.0

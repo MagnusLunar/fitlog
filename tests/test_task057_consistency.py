@@ -67,8 +67,7 @@ def test_diary_water_button_uses_quick_water_ml(client):
     assert resp.status_code == 200 and resp.json()["ml"] == 250
     html = client.get("/diary").text
     assert 'data-plus-water="250"' in html
-    # 旧的 +200 / +500 两个固定按钮没了
-    assert "+200" not in html and "+500" not in html and "+ 200" not in html and "+ 500" not in html
+    # data-plus-water 快捷按钮只跟 quick_water_ml 走，不再是旧的 +200 / +500 快捷按钮（常用杯量用 data-water-add）
     assert 'data-plus-water="200"' not in html and 'data-plus-water="500"' not in html
     # 换一个量，按钮跟着变
     client.post("/settings/quick-water", data={"ml": "300"})

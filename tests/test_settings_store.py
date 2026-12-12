@@ -40,13 +40,13 @@ PYDANTIC_SAMPLES = [
     (
         Goals,
         '{"target_weight_kg":70.0,"kcal":1900.0,"protein_g":140.0,"fat_g":60.0,"carbs_g":200.0,'
-        '"protein_per_kg":1.8,"complete_day_min_kcal":800.0,"water_ml":2000.0,"sodium_mg":2000.0,'
+        '"protein_per_kg":1.8,"water_ml":2000.0,"sodium_mg":2000.0,'
         '"target_date":"2026-12-31","weekly_loss_kg":0.5,"pace_mode":"date"}',
     ),
     (
         Goals,
         '{"target_weight_kg":null,"kcal":null,"protein_g":null,"fat_g":null,"carbs_g":null,'
-        '"protein_per_kg":1.8,"complete_day_min_kcal":800.0,"water_ml":2000.0,"sodium_mg":2000.0,'
+        '"protein_per_kg":1.8,"water_ml":2000.0,"sodium_mg":2000.0,'
         '"target_date":null,"weekly_loss_kg":null,"pace_mode":"date"}',
     ),
     (

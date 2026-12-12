@@ -2127,14 +2127,10 @@
   var QUICK_WATER_HOLD_MS = 500;
   var waterLongFired = false;
 
-  // 输入框有两处：＋ 面板里一个，饮食页饮水卡里一个（任务 057）；按触发元素所在的位置找对应的那个
+  // 输入框只在 ＋ 面板里（任务 067 起饮食页改用常用杯量 + 自定义输入）
   var waterEditBox = null;
 
-  function getWaterEdit(from) {
-    if (from && from.closest) {
-      var diaryWater = from.closest("#diary-water");
-      if (diaryWater) return diaryWater.querySelector("[data-plus-water-edit]");
-    }
+  function getWaterEdit() {
     return plusSheet ? plusSheet.querySelector("[data-plus-water-edit]") : null;
   }
 
@@ -2167,7 +2163,7 @@
   }
 
   function openWaterEdit(btn) {
-    var box = getWaterEdit(btn);
+    var box = getWaterEdit();
     var input = box ? box.querySelector("[data-plus-water-input]") : null;
     if (!box || !input) return;
     input.value = btn.getAttribute("data-plus-water") || "300";
@@ -2180,7 +2176,8 @@
   function setQuickWaterButton(ml) {
     document.querySelectorAll("[data-plus-water]").forEach(function (b) {
       b.setAttribute("data-plus-water", String(ml));
-      b.setAttribute("aria-label", "喝水 " + ml + " 毫升，长按改量");
+      var inDiary = b.closest && b.closest("#diary-water");
+      b.setAttribute("aria-label", inDiary ? ("喝水 " + ml + " 毫升") : ("喝水 " + ml + " 毫升，长按改量"));
       var label = b.querySelector("[data-plus-water-label]");
       if (label) label.textContent = "+" + ml + "ml";
     });
@@ -2188,7 +2185,7 @@
 
   // 记一次饮水；setDefault 为真时同时把这个量存成新的快捷默认量。
   // diaryDate 有值表示是在饮食页的饮水卡里点的：记到这一天，不碰 ＋ 面板；否则记到 ＋ 面板当前的目标日期
-  function recordPlusWater(amount, setDefault, diaryDate) {
+  function recordPlusWater(amount, setDefault, diaryDate, onSuccess) {
     if (plusBusy) return;
     plusBusy = true;
     var todayStr = getAppToday();
@@ -2230,13 +2227,14 @@
         if (cur === "/diary") applyDiaryWaterHtml(html, targetDate);
       }
       showWaterUndoToast(msg, amount, targetDate);
+      if (typeof onSuccess === "function") onSuccess();
     }).catch(function () {
       showToast("记录饮水失败，请稍后重试。");
     }).finally(function () { plusBusy = false; });
   }
 
-  function submitWaterEdit(from) {
-    var box = getWaterEdit(from);
+  function submitWaterEdit() {
+    var box = getWaterEdit();
     var input = box ? box.querySelector("[data-plus-water-input]") : null;
     if (!input) return;
     var raw = (input.value || "").trim();
@@ -2246,8 +2244,32 @@
       return;
     }
     setWaterEditError(box, "");
-    var card = box.closest("#diary-water");
-    recordPlusWater(ml, true, card ? (card.getAttribute("data-water-date") || "") : "");
+    recordPlusWater(ml, true, "");
+  }
+
+  function setDiaryCustomWaterError(card, text) {
+    var err = card ? card.querySelector("[data-water-custom-err]") : null;
+    if (!err) return;
+    err.textContent = text || "";
+    err.hidden = !text;
+  }
+
+  function submitDiaryCustomWater(from) {
+    var card = (from && from.closest) ? from.closest("#diary-water") : document.getElementById("diary-water");
+    var input = card ? card.querySelector("[data-water-custom-input]") : null;
+    if (!input) return;
+    var raw = (input.value || "").trim();
+    var ml = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!isFinite(ml) || ml < 1 || ml > 5000) {
+      setDiaryCustomWaterError(card, "请输入 1–5000 的整数");
+      return;
+    }
+    setDiaryCustomWaterError(card, "");
+    var diaryDate = card.getAttribute("data-water-date") || "";
+    recordPlusWater(ml, false, diaryDate, function () {
+      var curInput = document.querySelector("#diary-water [data-water-custom-input]");
+      if (curInput) curInput.value = "";
+    });
   }
 
   (function initWaterLongPress() {
@@ -2263,7 +2285,7 @@
 
     document.addEventListener("pointerdown", function (evt) {
       var btn = evt.target.closest ? evt.target.closest("[data-plus-water]") : null;
-      if (!btn || (evt.pointerType === "mouse" && evt.button !== 0)) return;
+      if (!btn || (btn.closest && btn.closest("#diary-water")) || (evt.pointerType === "mouse" && evt.button !== 0)) return;
       waterLongFired = false;
       pressBtn = btn;
       startX = evt.clientX;
@@ -2312,14 +2334,23 @@
       if (evt.target.closest && evt.target.closest("[data-plus-water]")) evt.preventDefault();
     });
     document.addEventListener("keydown", function (evt) {
-      if (evt.key === "Enter" && evt.target && evt.target.hasAttribute && evt.target.hasAttribute("data-plus-water-input")) {
-        evt.preventDefault();
-        submitWaterEdit(evt.target);
+      if (evt.key === "Enter" && evt.target && evt.target.hasAttribute) {
+        if (evt.target.hasAttribute("data-plus-water-input")) {
+          evt.preventDefault();
+          submitWaterEdit();
+        } else if (evt.target.hasAttribute("data-water-custom-input")) {
+          evt.preventDefault();
+          submitDiaryCustomWater(evt.target);
+        }
       }
     });
     document.addEventListener("input", function (evt) {
-      if (evt.target && evt.target.hasAttribute && evt.target.hasAttribute("data-plus-water-input")) {
-        setWaterEditError(getWaterEdit(evt.target), "");
+      if (evt.target && evt.target.hasAttribute) {
+        if (evt.target.hasAttribute("data-plus-water-input")) {
+          setWaterEditError(getWaterEdit(), "");
+        } else if (evt.target.hasAttribute("data-water-custom-input")) {
+          setDiaryCustomWaterError(evt.target.closest ? evt.target.closest("#diary-water") : null, "");
+        }
       }
     });
   })();
@@ -2597,7 +2628,25 @@
 
   function ensureConfirmDialog() {
     var dlg = document.getElementById("app-confirm-dialog");
-    if (dlg) return dlg;
+    if (dlg) {
+      if (!dlg.querySelector("[data-aconf-field]")) {
+        var acts = dlg.querySelector(".aconf-acts");
+        if (acts && acts.parentNode) {
+          var field = document.createElement("div");
+          field.className = "aconf-field";
+          field.setAttribute("data-aconf-field", "");
+          field.hidden = true;
+          field.innerHTML =
+            '<div class="aconf-input-row">' +
+              '<input type="text" class="aconf-input" data-aconf-input inputmode="numeric" autocomplete="off">' +
+              '<span class="aconf-suffix" data-aconf-suffix hidden></span>' +
+            '</div>' +
+            '<p class="aconf-err" data-aconf-err hidden role="alert"></p>';
+          acts.parentNode.insertBefore(field, acts);
+        }
+      }
+      return dlg;
+    }
     dlg = document.createElement("dialog");
     dlg.id = "app-confirm-dialog";
     dlg.className = "aconf-dialog";
@@ -2609,6 +2658,13 @@
         '<div class="aconf-ic" data-aconf-ic aria-hidden="true"></div>' +
         '<h3 id="aconf-title" class="aconf-title" data-aconf-title>确定吗？</h3>' +
         '<p id="aconf-msg" class="aconf-msg" data-aconf-msg></p>' +
+        '<div class="aconf-field" data-aconf-field hidden>' +
+          '<div class="aconf-input-row">' +
+            '<input type="text" class="aconf-input" data-aconf-input inputmode="numeric" autocomplete="off">' +
+            '<span class="aconf-suffix" data-aconf-suffix hidden></span>' +
+          '</div>' +
+          '<p class="aconf-err" data-aconf-err hidden role="alert"></p>' +
+        '</div>' +
         '<div class="aconf-acts">' +
           '<button type="button" class="aconf-btn aconf-ok" data-aconf-ok>确定</button>' +
           '<button type="button" class="aconf-btn aconf-extra" data-aconf-extra hidden></button>' +
@@ -2644,6 +2700,7 @@
         if (dlg.open) closeDialog(dlg);
       }
       document.body.classList.remove("aconf-open");
+      confirmInputSpec = null;
       if (confirmPendingResolve) {
         var fn = confirmPendingResolve;
         confirmPendingResolve = null;
@@ -2653,14 +2710,53 @@
   });
 
   // 任务 058：确认框可以有第三个按钮（opts.extraLabel → 结果 "extra"）；取消按钮可以指定自己的结果（opts.cancelValue），
-  // 点遮罩 / Esc 仍然是 false。没用到这两项的调用照旧只拿到 true / false。
+  // 点遮罩 / Esc 仍然是 false。任务 068：可选输入框（opts.input → 主按钮校验通过后返回 {action: "ok", value}）。
+  // 没用到这些扩展项的调用照旧只拿到 true / false。
   var confirmCancelValue = false;
+  var confirmInputSpec = null;
   function settleConfirm(result) {
     var fn = confirmPendingResolve;
     confirmPendingResolve = null;
+    confirmInputSpec = null;
     confirmCtrl.close(false, function () {
-      if (fn) fn(typeof result === "string" ? result : Boolean(result));
+      if (fn) {
+        if (typeof result === "string" || (result && typeof result === "object")) fn(result);
+        else fn(Boolean(result));
+      }
     });
+  }
+
+  function validateConfirmInput(dlg) {
+    if (!confirmInputSpec) return { ok: true };
+    var inputEl = dlg.querySelector("[data-aconf-input]");
+    var errEl = dlg.querySelector("[data-aconf-err]");
+    var raw = inputEl ? inputEl.value.trim() : "";
+    var spec = confirmInputSpec;
+    var errMsg = "";
+    if (typeof spec.validate === "function") {
+      errMsg = spec.validate(raw) || "";
+    } else {
+      var needInt = spec.integer !== false;
+      var num = Number(raw);
+      var valid = raw !== "" && !isNaN(num) && (!needInt || /^\d+$/.test(raw));
+      if (valid && spec.min !== undefined && num < spec.min) valid = false;
+      if (valid && spec.max !== undefined && num > spec.max) valid = false;
+      if (!valid) {
+        errMsg = spec.error || (
+          spec.min !== undefined && spec.max !== undefined
+            ? "请填写 " + spec.min + "–" + spec.max + " 的整数"
+            : "请填写有效数值"
+        );
+      }
+    }
+    if (errMsg) {
+      if (errEl) { errEl.textContent = errMsg; errEl.hidden = false; }
+      if (inputEl) { inputEl.classList.add("is-invalid"); inputEl.focus(); }
+      return { ok: false };
+    }
+    if (errEl) { errEl.textContent = ""; errEl.hidden = true; }
+    if (inputEl) inputEl.classList.remove("is-invalid");
+    return { ok: true, value: raw };
   }
 
   function appConfirm(opts) {
@@ -2675,6 +2771,10 @@
     var icEl = dlg.querySelector("[data-aconf-ic]");
     var titleEl = dlg.querySelector("[data-aconf-title]");
     var msgEl = dlg.querySelector("[data-aconf-msg]");
+    var fieldEl = dlg.querySelector("[data-aconf-field]");
+    var inputEl = dlg.querySelector("[data-aconf-input]");
+    var suffixEl = dlg.querySelector("[data-aconf-suffix]");
+    var errEl = dlg.querySelector("[data-aconf-err]");
     var okBtn = dlg.querySelector("[data-aconf-ok]");
     var cancelBtn = dlg.querySelector("[data-aconf-cancel]");
     if (icEl) {
@@ -2686,6 +2786,29 @@
       var text = opts.message || "";
       msgEl.textContent = text;
       msgEl.hidden = !text;
+    }
+    confirmInputSpec = (opts.input && typeof opts.input === "object") ? opts.input : null;
+    dlg.classList.toggle("has-input", Boolean(confirmInputSpec));
+    if (fieldEl) fieldEl.hidden = !confirmInputSpec;
+    if (errEl) { errEl.textContent = ""; errEl.hidden = true; }
+    if (inputEl) {
+      inputEl.classList.remove("is-invalid");
+      if (confirmInputSpec) {
+        inputEl.value = confirmInputSpec.value === undefined || confirmInputSpec.value === null
+          ? "" : String(confirmInputSpec.value);
+        inputEl.setAttribute("inputmode", confirmInputSpec.inputmode || "numeric");
+        if (confirmInputSpec.placeholder) inputEl.placeholder = confirmInputSpec.placeholder;
+        else inputEl.removeAttribute("placeholder");
+        if (confirmInputSpec.label) inputEl.setAttribute("aria-label", confirmInputSpec.label);
+        else inputEl.removeAttribute("aria-label");
+      } else {
+        inputEl.value = "";
+      }
+    }
+    if (suffixEl) {
+      var sfx = confirmInputSpec && confirmInputSpec.suffix ? String(confirmInputSpec.suffix) : "";
+      suffixEl.textContent = sfx;
+      suffixEl.hidden = !sfx;
     }
     if (okBtn) {
       okBtn.textContent = opts.okLabel || "确定";
@@ -2702,11 +2825,16 @@
 
     return new Promise(function (resolve) {
       confirmPendingResolve = resolve;
-      confirmCtrl.open(isMobileWidth());
-      if (cancelBtn) {
-        cancelBtn.focus();
+      var mobile = isMobileWidth();
+      confirmCtrl.open(mobile);
+      var focusTarget = (confirmInputSpec && !mobile && inputEl) ? inputEl : cancelBtn;
+      if (focusTarget) {
+        focusTarget.focus();
         setTimeout(function () {
-          if (dlg.open && cancelBtn) cancelBtn.focus();
+          if (dlg.open && focusTarget) {
+            focusTarget.focus();
+            if (focusTarget === inputEl && typeof inputEl.select === "function") inputEl.select();
+          }
         }, 0);
       }
     });
@@ -2722,7 +2850,13 @@
       return;
     }
     if (evt.target.closest && evt.target.closest("[data-aconf-ok]")) {
-      settleConfirm(true);
+      if (confirmInputSpec) {
+        var check = validateConfirmInput(dlg);
+        if (!check.ok) return;
+        settleConfirm({ action: "ok", value: check.value });
+      } else {
+        settleConfirm(true);
+      }
       return;
     }
     if (evt.target.closest && evt.target.closest("[data-aconf-extra]")) {
@@ -2732,6 +2866,26 @@
     if (evt.target.closest && evt.target.closest("[data-aconf-cancel]")) {
       settleConfirm(confirmCancelValue);
     }
+  });
+
+  document.addEventListener("input", function (evt) {
+    var t = evt.target;
+    if (!t || !t.hasAttribute || !t.hasAttribute("data-aconf-input")) return;
+    t.classList.remove("is-invalid");
+    var dlg = document.getElementById("app-confirm-dialog");
+    var errEl = dlg && dlg.querySelector("[data-aconf-err]");
+    if (errEl) { errEl.textContent = ""; errEl.hidden = true; }
+  });
+
+  document.addEventListener("keydown", function (evt) {
+    if (evt.key !== "Enter") return;
+    var t = evt.target;
+    if (!t || !t.hasAttribute || !t.hasAttribute("data-aconf-input")) return;
+    var dlg = document.getElementById("app-confirm-dialog");
+    if (!dlg || !dlg.open || !confirmInputSpec) return;
+    evt.preventDefault();
+    var check = validateConfirmInput(dlg);
+    if (check.ok) settleConfirm({ action: "ok", value: check.value });
   });
 
   document.addEventListener("cancel", function (evt) {
@@ -2976,6 +3130,20 @@
       if (!waterCard) return;
       var expanded = waterCard.classList.toggle("is-expanded");
       waterToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      return;
+    }
+    var waterAddBtn = evt.target.closest ? evt.target.closest("[data-water-add]") : null;
+    if (waterAddBtn) {
+      var addMl = Number(waterAddBtn.getAttribute("data-water-add"));
+      var addCard = waterAddBtn.closest ? waterAddBtn.closest("#diary-water") : null;
+      if (addMl > 0) {
+        recordPlusWater(addMl, false, addCard ? (addCard.getAttribute("data-water-date") || "") : "");
+      }
+      return;
+    }
+    var waterCustomBtn = evt.target.closest ? evt.target.closest("[data-water-custom-submit]") : null;
+    if (waterCustomBtn) {
+      submitDiaryCustomWater(waterCustomBtn);
       return;
     }
     var waterBtn = evt.target.closest ? evt.target.closest("[data-plus-water]") : null;

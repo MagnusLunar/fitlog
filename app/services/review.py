@@ -36,10 +36,9 @@ def adherence(days: list[DaySummary], goals: Goals, water: dict[date, float],
               sodium: dict[date, float]) -> list[Adherence]:
     """达标天数。没设目标的项目不出现；进行中的当天（今天）不计入。
 
-    - 热量、蛋白质：只在已结束的完整记录日里判断（记得不全的日子不算达标也不算不达标）。
+    - 热量、蛋白质：只在已结束的有饮食记录的日子里判断（没记的日子不算达标也不算不达标）。
     - 饮水：周期内已结束的每一天都算（含白水和饮品折算），没记的日子按 0。
-    - 钠：和热量、蛋白质一样，只在已结束的完整记录日里判断，而且当天要有钠数据（食物没填钠含量时算不出来）。
-      记得不全的日子钠当然低，不能算「达标」。
+    - 钠：和热量、蛋白质一样，只在已结束的有记录日里判断，而且当天要有钠数据（食物没填钠含量时算不出来）。
     """
     counted = [d for d in days if d.counted and d.intake is not None]
     finished = [d for d in days if not d.in_progress]
@@ -47,18 +46,18 @@ def adherence(days: list[DaySummary], goals: Goals, water: dict[date, float],
     if goals.kcal:
         low, high = goals.kcal * (1 - KCAL_TOLERANCE), goals.kcal * (1 + KCAL_TOLERANCE)
         rows.append(Adherence("kcal", "热量", sum(1 for d in counted if low <= d.intake.kcal <= high), len(counted),
-                              f"{low:.0f}–{high:.0f} kcal（目标 ±10%）", "完整记录日"))
+                              f"{low:.0f}–{high:.0f} kcal（目标 ±10%）", "有饮食记录的日子"))
     if goals.protein_g:
         floor = goals.protein_g * PROTEIN_MIN_SHARE
         rows.append(Adherence("protein", "蛋白质", sum(1 for d in counted if d.intake.protein >= floor), len(counted),
-                              f"不低于 {floor:.0f} g（目标的 90%）", "完整记录日"))
+                              f"不低于 {floor:.0f} g（目标的 90%）", "有饮食记录的日子"))
     if goals.water_ml:
         rows.append(Adherence("water", "饮水", sum(1 for d in finished if water.get(d.day, 0.0) >= goals.water_ml), len(finished),
                               f"不低于 {goals.water_ml:.0f} ml", "周期内每一天"))
     if goals.sodium_mg:
         known = [d.day for d in counted if d.day in sodium]
         rows.append(Adherence("sodium", "钠", sum(1 for day in known if sodium[day] <= goals.sodium_mg), len(known),
-                              f"不超过 {goals.sodium_mg:.0f} mg", "完整记录日"))
+                              f"不超过 {goals.sodium_mg:.0f} mg", "有饮食记录的日子"))
     return rows
 
 

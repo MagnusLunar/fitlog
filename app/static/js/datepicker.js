@@ -144,8 +144,7 @@
       var mark = marks[day] || {};
       var classes = "date-pop-day" + (day === value ? " selected" : "") + (day === today ? " today" : "");
       var notes = [];
-      if (mark.food === "complete") notes.push("饮食记录完整");
-      if (mark.food === "partial") notes.push("饮食记得不全");
+      if (mark.food) notes.push("有饮食记录");
       if (mark.exercise) notes.push("有运动");
       html += '<button type="button" class="' + classes + '" data-day="' + day + '"' +
         ((max && day > max) || (min && day < min) ? " disabled" : "") +
@@ -161,8 +160,7 @@
     html += "</div>" +
       '<div class="date-pop-foot">' +
       '<span class="date-pop-legend">' +
-      '<i class="mark-food complete"></i>记录完整' +
-      '<i class="mark-food partial"></i>记得不全' +
+      '<i class="mark-food complete"></i>有饮食' +
       '<i class="mark-exercise"></i>有运动</span>' +
       '<button type="button" class="date-pop-today" data-day="' + today + '"' +
       ((max && today > max) || (min && today < min) ? " disabled" : "") + ">今天</button></div>";

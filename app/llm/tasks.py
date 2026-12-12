@@ -55,7 +55,46 @@ def parse_food_text(db: Session, text: str) -> list[ParsedFoodItem]:
         schema=ParsedFoodList,
         on_mode_resolved=_remember_mode(db, settings),
     )
-    return [item for item in result.items if item.name.strip()]
+    items = [item for item in result.items if item.name.strip()]
+    return merge_split_names(text[:MAX_INPUT_CHARS], items)
+
+
+def merge_split_names(text: str, items: list[ParsedFoodItem]) -> list[ParsedFoodItem]:
+    """兜底：模型把一个没有分隔的名字拆成了几段时，合并回一个。
+
+    条件（同时满足才合并）：连续两项以上都没有数量，它们的名字首尾相接正好等于输入里的某一整行。
+    比如「糖烤板栗黑糖波波」被拆成「糖烤板栗」「黑糖波波」。行里有空格、「和」之类的分隔时拼不回原文，不会合并。
+    """
+    lines = {line.strip() for line in text.splitlines() if line.strip()}
+    merged: list[ParsedFoodItem] = []
+    i = 0
+    while i < len(items):
+        end = None
+        joined = ""
+        for j in range(i, len(items)):
+            item = items[j]
+            if item.grams is not None:
+                break
+            joined += item.name.strip()
+            if not any(line.startswith(joined) for line in lines):
+                break
+            if j > i and joined in lines:
+                end = j + 1
+        if end is None:
+            merged.append(items[i])
+            i += 1
+            continue
+        parts = items[i:end]
+        states = {p.state for p in parts}
+        merged.append(ParsedFoodItem(name=_joined_name(parts), grams=None, grams_estimated=False,
+                                     state=states.pop() if len(states) == 1 else "unknown"))
+        log.info("模型把「%s」拆成了 %d 项，已合并回一个", _joined_name(parts), len(parts))
+        i = end
+    return merged
+
+
+def _joined_name(parts: list[ParsedFoodItem]) -> str:
+    return "".join(p.name.strip() for p in parts)
 
 
 def estimate_foods(db: Session, foods: list[tuple[str, str]]) -> list[FoodEstimate | None]:
