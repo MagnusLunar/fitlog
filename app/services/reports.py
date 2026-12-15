@@ -24,6 +24,7 @@ from app.core.nutrition import Nutrition
 from app.llm import prompts
 from app.llm.client import LLMError, complete_text
 from app.models import AIReport, Exercise, MealEntry
+from app.services import body_comp
 from app.services import diary as diary_service
 from app.services import goal_plan as goal_plan_service
 from app.services import review as review_service
@@ -539,6 +540,18 @@ def build_period_input(db: Session, kind: str, start: date, end: date) -> dict:
     girths = review_service.girth_changes(db, start, min(end, today))
     if girths:
         data["measurements"] = [_body_change_row(c, 1) for c in girths]
+    history = basis.body_points if basis.profile.bmr_formula == "auto" else body_comp.points(db, basis.profile)
+    points = [p for p in history if start <= p.day <= min(end, today)]
+    if points:
+        data["body_composition"] = {
+            "note": "围度法（海军公式）估算，误差约 ±3–4%，只看趋势",
+            "points": [
+                {"date": p.day.isoformat(), "body_fat_pct": round(p.body_fat_pct, 1),
+                 "lean_kg": round(p.lean_kg, 1), "fat_kg": round(p.fat_kg, 1),
+                 "normalized_ffmi": round(p.normalized_ffmi, 1)}
+                for p in ([points[0], points[-1]] if len(points) > 1 else points)
+            ],
+        }
     plan = _plan_block(db, basis, min(end, today))
     if plan:
         data["weight_loss_plan"] = plan

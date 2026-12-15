@@ -27,7 +27,7 @@ from app.core.quickparse import parse_quick_text
 from app.forms import FormError, drink_water_pct_from_form, kcal_hint, parse_float, per100_from_form, text_field
 from app.llm import tasks as llm_tasks
 from app.llm.client import LLMError
-from app.llm.schemas import FoodEstimate
+from app.llm.schemas import FoodEstimate, PhotoScan
 from app.models import Food
 from app.services import diary as diary_service
 from app.services import foods as food_service
@@ -84,6 +84,7 @@ class DraftItem:
 class Draft:
     items: list[DraftItem] = field(default_factory=list)
     unparsed: list[str] = field(default_factory=list)  # 规则和 LLM 都没能解析的片段
+    source: str = ""
     llm_error: str = ""
     error: str = ""
 
@@ -135,15 +136,16 @@ def _resolve(item: DraftItem, refs: list[FoodRef], by_id: dict[int, Food]) -> No
         item.kind = "new"
 
 
-def _check_estimate(values: dict) -> str:
-    """用代码检查 AI 给的数值是否在合理范围内，返回问题说明（没问题返回空串）。"""
-    form = FormData([(k, "" if v is None else str(v)) for k, v in values.items()])
+def _check_estimate(item: DraftItem) -> None:
+    """检查 AI 数值，并用通过校验的每 100g 值生成提醒。"""
+    form = FormData([(k, "" if v is None else str(v)) for k, v in item.new.items()])
     try:
-        per100_from_form(form)
+        per100 = per100_from_form(form)
         drink_water_pct_from_form(form)
     except FormError as exc:
-        return str(exc)
-    return ""
+        item.message = f"AI 给出的数值不合理（{exc}），请核对后修改。"
+    else:
+        item.hint = kcal_hint(per100) or ""
 
 
 def _apply_estimate(item: DraftItem, estimate: FoodEstimate | None) -> None:
@@ -163,12 +165,7 @@ def _apply_estimate(item: DraftItem, estimate: FoodEstimate | None) -> None:
         "is_drink": "1" if estimate.drink_water_pct is not None else "",
         "drink_water_pct": estimate.drink_water_pct,
     }
-    problem = _check_estimate(item.new)
-    if problem:
-        item.message = f"AI 给出的数值不合理（{problem}），请核对后修改。"
-    else:
-        item.hint = kcal_hint(Nutrition(
-            kcal=estimate.kcal, protein=estimate.protein, fat=estimate.fat, carbs=estimate.carbs)) or ""
+    _check_estimate(item)
 
 
 def fill_estimates(db: Session, items: list[DraftItem]) -> None:
@@ -190,6 +187,30 @@ def fill_estimates(db: Session, items: list[DraftItem]) -> None:
     by_key = dict(zip(unique.keys(), list(estimates) + [None] * (len(unique) - len(estimates))))
     for item in pending:
         _apply_estimate(item, by_key.get(norm_name(item.name)))
+
+
+def build_photo_draft(db: Session, scan: PhotoScan, text: str) -> Draft:
+    """照片已经带了每 100g 估值，只有精确匹配时优先用库里的值。"""
+    draft = Draft(source="photo")
+    refs, by_id = _food_refs(db)
+    for index, row in enumerate(scan.items[:MAX_ITEMS]):
+        item = DraftItem(
+            index=index, raw=row.name, name=row.name.strip(), grams=_fmt_grams(row.grams),
+            from_llm=True, grams_estimated=not row.weighed, state_hint=row.state,
+        )
+        _resolve(item, refs, by_id)
+        if item.kind != "existing" and not item.must_choose:
+            item.ai = True
+            item.new = {
+                "name": item.name, "state": row.state, "category": "", "note": "AI 估算（照片识别）",
+                "kcal": row.kcal_100g, "protein": row.protein_100g,
+                "fat": row.fat_100g, "carbs": row.carb_100g,
+            }
+            if item.kind == "choose":
+                item.chosen_id = "new"
+            _check_estimate(item)
+        draft.items.append(item)
+    return draft
 
 
 def build_draft(db: Session, text: str) -> Draft:
@@ -270,10 +291,13 @@ def item_from_form(db: Session, form: FormData, index: int) -> DraftItem | None:
         item.candidates = [f for f in (db.get(Food, int(i)) for i in ids) if f is not None]
         item.must_choose = text_field(form, prefix + "must_choose") == "1"
         item.chosen_id = food_id
-    else:
+    photo = text_field(form, "source") == "photo"
+    if kind == "new" or (photo and kind == "choose" and not item.must_choose):
         item.new = {key: text_field(form, prefix + key) for key in NEW_FIELDS}
         item.ai = text_field(form, prefix + "ai") == "1"
         item.confidence = text_field(form, prefix + "confidence")
+        if photo and item.chosen_id in ("", "new"):
+            _check_estimate(item)
     return item
 
 
@@ -281,7 +305,7 @@ def draft_from_form(db: Session, form: FormData) -> Draft:
     count_text = text_field(form, "count")
     count = min(int(count_text), MAX_ITEMS) if count_text.isdigit() else 0
     items = [item for i in range(count) if (item := item_from_form(db, form, i)) is not None]
-    return Draft(items=items)
+    return Draft(items=items, source="photo" if text_field(form, "source") == "photo" else "")
 
 
 def confirm(db: Session, form: FormData, day: date, meal: str) -> tuple[int, Draft | None]:
@@ -302,7 +326,7 @@ def confirm(db: Session, form: FormData, day: date, meal: str) -> tuple[int, Dra
                 if item.food is None:
                     raise FormError("这个食物已不在食物库里，请重新输入")
                 plan.append((item, grams, item.food, None))
-            elif item.kind == "choose":
+            elif item.kind == "choose" and not (item.new and item.chosen_id in ("", "new")):
                 chosen = db.get(Food, int(item.chosen_id)) if item.chosen_id.isdigit() else None
                 if chosen is None:
                     raise FormError("请选择对应的食物")

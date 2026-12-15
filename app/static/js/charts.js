@@ -387,6 +387,12 @@
       else build(canvas);
     });
   }, true);
+  // 首屏跳过了隐藏的图表。等页签切换完成后再初始化新显示的画布。
+  document.addEventListener("click", function (evt) {
+    if (evt.target.closest && evt.target.closest("[data-chart-view]")) {
+      queueMicrotask(function () { refresh(false); });
+    }
+  });
   // HTMX 局部刷新后，新出现的 canvas 需要重新画
   document.addEventListener("htmx:afterSettle", function () { refresh(false); });
   // 系统切换浅色 / 深色或跨手机宽度断点时重绘

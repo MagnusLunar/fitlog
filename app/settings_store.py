@@ -221,6 +221,7 @@ class Profile(SettingsGroup):
     birth_year: int | None = None
     height_cm: float | None = None
     activity: ActivityLevel = "sedentary"
+    bmr_formula: Literal["auto", "mifflin"] = "auto"
 
     @property
     def complete(self) -> bool:

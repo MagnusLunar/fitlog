@@ -357,7 +357,7 @@
               <button type="button" class="quick-icon-btn" data-voice-input title="语音输入（点键盘上的麦克风说话）" aria-label="语音输入">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"></path></svg>
               </button>
-              <button type="button" class="quick-icon-btn" data-label-scan data-scan-from="diary" title="拍营养成分表识别" aria-label="拍标签识别">
+              <button type="button" class="quick-icon-btn" data-label-scan data-scan-from="diary" data-scan-url="/diary/photo" title="拍照识别：饭菜或营养成分表" aria-label="拍照识别">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.6-2h4.8L16 6h1.5A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"></path><circle cx="12" cy="12.5" r="3.2"></circle></svg>
               </button>
             </div>
@@ -391,8 +391,23 @@
 
       {% if draft %}
       <article class="quick-confirm" id="quick-confirm">
+        {% set photo = draft.source == 'photo' %}
+        {% if photo %}
+        <div class="photo-heading">
+          <img data-photo-thumb hidden width="64" height="64" alt="本餐照片">
+          <div>
+            <h2>请确认 · 照片里有 {{ draft.items|length }} 样</h2>
+            <div class="muted" data-photo-total aria-live="polite"></div>
+          </div>
+        </div>
+        {% set estimated = draft.items|selectattr('grams_estimated')|list|length %}
+        {% if estimated %}
+        <p class="notice warn photo-warning">⚖️ <strong>{{ estimated }} 样的克数是看照片估的</strong>，误差约 ±40–60%，通常估多。称一下再改克数，误差能降到约 ±7%（中式炒菜油量不同，约 ±30%）。</p>
+        {% endif %}
+        {% else %}
         <h2>请确认</h2>
         <p class="muted">下面的内容还没有保存。核对并修改后点「确认并保存」；不想保存的条目取消勾选。营养值由程序按「每 100g 值 × 克数 ÷ 100」计算。</p>
+        {% endif %}
         {% if draft.error %}<p class="notice err" role="alert">{{ draft.error }}</p>{% endif %}
         {% if draft.unparsed %}
         <p class="notice warn">
@@ -405,6 +420,7 @@
               hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
           <input type="hidden" name="date" value="{{ day.isoformat() }}">
           <input type="hidden" name="text" value="{{ quick_text or '' }}">
+          {% if photo %}<input type="hidden" name="source" value="photo">{% endif %}
           <input type="hidden" name="count" value="{{ (draft.items|map(attribute='index')|max + 1) if draft.items else 0 }}">
           {% for item in draft.items %}
           {% include "partials/quick_item.html" %}
@@ -423,6 +439,9 @@
                     hx-get="/diary/day?date={{ day.isoformat() }}" hx-target="#diary-day" hx-swap="outerHTML">取消</button>
           </div>
         </form>
+        {% if photo %}
+        <button type="button" class="photo-retry" data-photo-retry="label" hidden>识别错了？按成分表重新识别</button>
+        {% endif %}
       </article>
       {% endif %}
       {#- 复制前一天（0.3.4）：只在手机抽屉里显示，放在抽屉最下面、卡片外的右下角，离其他按钮远，打字时隐藏，防误触 -#}

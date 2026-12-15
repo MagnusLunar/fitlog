@@ -7,7 +7,7 @@ from typing import Protocol
 
 KJ_PER_KCAL = 4.184
 
-NOT_FOUND_MESSAGE = "没认出营养成分表，换个角度、拍清楚一点再试"
+NOT_FOUND_MESSAGE = "没认出营养成分表。如果拍的是饭菜，请到饮食页的快速录入里拍照记一餐。"
 
 
 class LabelScanError(ValueError):

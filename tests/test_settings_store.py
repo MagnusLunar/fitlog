@@ -35,7 +35,7 @@ PYDANTIC_SAMPLES = [
     ),
     (
         Profile,
-        '{"sex":"male","birth_year":1992,"height_cm":175.5,"activity":"moderate"}',
+        '{"sex":"male","birth_year":1992,"height_cm":175.5,"activity":"moderate","bmr_formula":"auto"}',
     ),
     (
         Goals,

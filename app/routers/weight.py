@@ -15,13 +15,14 @@ from app.core import undo as undo_store
 from app.db import get_db
 from app.models import Measurement, Weight
 from app.forms import FormError, form_data, parse_float, text_field
+from app.services import body_comp
 from app.services import dashboard as dash
 from app.services import goal_plan as goal_plan_service
 from app.services import measurement as measurement_service
 from app.services import weight as weight_service
 from app.services.measurement import MeasurementError
 from app.services.weight import MAX_KG, MIN_KG, SOURCE_LABELS, WeightError
-from app.settings_store import Goals
+from app.settings_store import Goals, Profile
 from app.templating import fmt_num, render
 from app.timeutil import md_text, month_nav, parse_date, parse_month, today_local
 
@@ -151,6 +152,7 @@ def _context(db: Session, range_key: str, month_raw: str = "", day_raw: str = ""
         "source_labels": SOURCE_LABELS,
         "min_kg": MIN_KG, "max_kg": MAX_KG,
         "form_date": form_day, "form_weight": "",
+        "body_comp": body_comp.overview(db, settings_store.load(db, Profile)),
         "measure_kinds": measurement_service.KINDS,
         "kind_labels": measurement_service.KIND_LABELS,
         "measure_overview": measurement_service.overview(db),

@@ -6,7 +6,7 @@
 {% macro info_btn(target_id, label='查看说明') -%}
 <button type="button" class="info-btn mob-only" data-info-toggle="{{ target_id }}" aria-expanded="false" aria-controls="{{ target_id }}" aria-label="{{ label }}"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><path d="M10 9v5M10 6.2h.01"></path></svg></button>
 {%- endmacro %}
-{% set measure_short = {'chest': '胸围', 'waist': '腰围', 'hip': '臀围', 'arm': '上臂', 'thigh': '大腿', 'calf': '小腿'} %}
+{% set measure_short = {'chest': '胸围', 'waist': '腰围', 'neck': '颈围', 'hip': '臀围', 'arm': '上臂', 'thigh': '大腿', 'calf': '小腿'} %}
 <div id="weight-body" data-ctx-date="{{ (selected or today).isoformat() }}" data-range="{{ range_key }}" data-month="{{ nav.key }}" data-day="{{ selected.isoformat() if selected else '' }}">
   {% include "partials/notice.html" %}
 
@@ -255,6 +255,60 @@
     <p id="weight-month-tip" class="muted chart-note info-tip-panel mob-collapsible" data-info-panel>点某一天查看或删除当天的记录；选中的日期会填进体重和围度表单。</p>
   </article>
 
+  {% set bc = body_comp %}
+  {% set p = bc.latest %}
+  <article class="card w-bodycomp chart-card viz-root">
+    <div class="b-head">
+      <h2><span class="b-ic" aria-hidden="true">🧬</span>体成分{{ info_btn('weight-body-tip', '体成分说明') }}</h2>
+      <small class="muted">{% if p %}{{ p.day|md }} · {% endif %}海军公式</small>
+    </div>
+    {% if p %}
+    <div class="measure-minis">
+      {% for key, label, unit in [('body_fat_pct', '体脂率', '%'), ('lean_kg', '瘦体重', 'kg'), ('normalized_ffmi', '标准化 FFMI', '')] %}
+      <div class="b-mini">
+        <div class="b-mini-label">{{ label }}</div>
+        <div class="b-mid num">{{ '%.1f'|format(p[key]) }}{% if unit %}<small>{{ unit }}</small>{% else %}<small class="bc-grade">{{ bc.grade }}</small>{% endif %}</div>
+        {% if key == 'lean_kg' %}<div class="b-mini-foot">脂肪 {{ '%.1f'|format(p.fat_kg) }} kg</div>{% endif %}
+        <div class="b-mini-foot bc-change">
+          {% if bc.changes %}
+          {% set diff = bc.changes[key] %}
+          较 {{ bc.first.day|md }} {% if diff|abs < 0.05 %}持平{% else %}{{ '↑' if diff > 0 else '↓' }} {{ '%.1f'|format(diff|abs) }}{% endif %}
+          {% else %}仅一次记录{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if bc.charts %}
+    <div class="seg-switch" role="tablist" aria-label="体成分趋势">
+      {% for key, spec in bc.charts.items() %}
+      <button type="button" role="tab" data-chart-view="{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ spec.series[0].label }}</button>
+      {% endfor %}
+    </div>
+    {% for key, spec in bc.charts.items() %}
+    <div data-chart-pane="{{ key }}"{% if not loop.first %} hidden{% endif %}>
+      <div class="chart-box"><canvas data-chart="bc-{{ key }}" role="img" aria-label="{{ spec.series[0].label }}趋势"></canvas></div>
+      <script type="application/json" id="bc-{{ key }}">{{ spec|tojson }}</script>
+    </div>
+    {% endfor %}
+    {% endif %}
+    {% elif bc.needs_profile %}
+    <p>请先<a href="/settings#settings-profile" data-sheet-nav>在设置里填性别和身高</a>。</p>
+    {% else %}
+    <p>{{ bc.hints|join('。') }}。</p>
+    {% endif %}
+    <small id="weight-body-tip" class="muted info-tip-panel mob-collapsible" data-info-panel>
+      {% if p %}
+      采用 {{ p.day|md }} 的腰围 {{ p.waist_cm|num }} cm、{{ p.neck_day|md }} 的颈围 {{ p.neck_cm|num }} cm{% if p.hip_day %}、{{ p.hip_day|md }} 的臀围 {{ p.hip_cm|num }} cm{% endif %}、身高 {{ bc.height|num }} cm 和 {{ p.weight_day|md }} 的体重 {{ p.weight_kg|num }} kg。
+      {% if bc.first.neck_filled %}之前的点用了 {{ bc.first.neck_day|md }} 的颈围。{% endif %}
+      {% if bc.first.hip_filled %}之前的点用了 {{ bc.first.hip_day|md }} 的臀围。{% endif %}
+      {% endif %}
+      围度法误差约 ±3–4%，看走势比看单次更有意义。
+    </small>
+    <small class="muted bc-metrics">
+      {% for label, value in bc.metrics %}<span>{{ label }} {{ value }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+    </small>
+  </article>
+
   <article class="card w-measure" id="measurements">
     <div class="b-head"><h2><span class="b-ic" aria-hidden="true">📏</span>围度{{ info_btn('weight-measure-tip', '围度记录说明') }}</h2></div>
     {% if measure_error %}<p class="notice err" role="alert">{{ measure_error }}</p>{% endif %}
@@ -295,7 +349,7 @@
       {% endfor %}
       <button type="submit">记录</button>
     </form>
-    <small id="weight-measure-tip" class="muted measure-hint info-tip-panel mob-collapsible" data-info-panel>只填这次量了的部位，留空的不会改动；同一天同一部位再次记录会覆盖。</small>
+    <small id="weight-measure-tip" class="muted measure-hint info-tip-panel mob-collapsible" data-info-panel>只填这次量了的部位，留空的不会改动；同一天同一部位再次记录会覆盖。颈围在喉结下方量；腰围男性在肚脐高度、女性在腰最细处量。</small>
 
     {% if measure_rows %}
     <div class="table-wrap">

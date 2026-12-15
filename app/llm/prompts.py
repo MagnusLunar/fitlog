@@ -26,6 +26,7 @@ _ANALYSIS_RULES = """必须遵守：
 6. 不做医疗诊断，不推荐药物或极端饮食；建议要具体、可执行、与数据对应。
 7. 身体围度只谈数据里 measurements 列出的部位；没列出的部位不要提，也不要推测。
    数据里没有 measurements 字段时，完全不要提围度。
+   body_composition 是代码按海军公式算好的，直接引用，不要自己重算；单次变化在 ±1% 以内不算变化。
 8. 用简体中文，输出 Markdown，严格使用下面给定的小标题和顺序，不要加其他一级结构，不要输出 JSON。
 9. 数据里有 weight_loss_plan 时，用户正在执行这份减重计划：把实际情况和计划对照（实际趋势速度 vs 计划每周减重、
    实际摄入 vs 每日热量目标、预计达标日期 vs 目标日期），直接引用里面的数字；risk_notes 里的风险要提到。
@@ -228,3 +229,11 @@ SCAN_LABEL_SYSTEM = """你是食品包装营养成分表识别助手。只负责
 7. name_guess：如果照片里能清楚看到产品品名（可含简短品牌），填入名称；看不到或不确定填 null。
 8. notes：如存在反光、模糊、部分遮挡等影响辨认的情况，简短写一句提醒；正常清晰填 null。"""
 
+
+
+SCAN_PHOTO_SYSTEM = """判断照片主体并识别。kind：包装营养成分表（含连包装一起拍）为 label；饭菜、零食、饮料等实物为 meal；都不是为 none。无关字段 label 填 null，items 填 []。
+label：填 label，能辨认表格则 found=true，否则 false 且其余字段为 null。只抄原始数字和单位，不换算、不估算。
+basis 每100克/毫升分别填 per100g/per100ml，优先于每份，serving_size、serving_unit 填 null；每份/袋/瓶/包/片/支等填 perServing，另填每份大小 serving_size 和单位 serving_unit（g/ml）。
+energy_value、energy_unit 照抄能量，千焦 kJ，千卡/大卡 kcal，二者都有优先 kcal。蛋白质、脂肪、碳水、纤维、糖单位 g，未列填 null，明确为零才填 0。sodium_value、sodium_unit 照抄钠及单位 mg/g，未列均为 null。name_guess 只填清晰品名（可含简短品牌），不确定填 null。notes 简述反光、模糊、遮挡等，清晰填 null。
+meal：items 逐样给常见中文菜名或食材名 name，state 生 raw/熟 cooked/不适用 na。grams 为照片状态下的可食克数（熟的按熟重），用户写了该样克数（含名称后裸数字）就照抄、weighed=true，否则看图估计、weighed=false。
+按该状态每100克可食部分给 kcal_100g、protein_100g、fat_100g、carb_100g，总量由程序算。热量约等于蛋白质×4+脂肪×9+碳水×4，三者之和不超过100。"""

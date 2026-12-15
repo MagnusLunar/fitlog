@@ -16,6 +16,7 @@ from app.llm.schemas import (
     FoodEstimateList,
     MovementSuggestion,
     NutritionLabelScan,
+    PhotoScan,
     ParsedFoodItem,
     ParsedFoodList,
 )
@@ -213,3 +214,16 @@ def scan_nutrition_label(
         on_mode_resolved=None if explicit else _remember_mode(db, cfg),
     )
 
+
+
+def scan_photo(db: Session, image_bytes: bytes, text: str, force: str | None = None) -> PhotoScan:
+    cfg = load_llm(db)
+    if not cfg.configured:
+        raise LLMError("尚未配置 AI 模型，请先到 设置 → AI 里配置。")
+    kind = {"label": "营养成分表", "meal": "一餐饭菜"}.get(force)
+    if kind:
+        text = f"{text}\n用户确认这是{kind}，请按这一类识别"
+    return complete_json(
+        cfg, purpose="scan_photo", system=prompts.SCAN_PHOTO_SYSTEM, user=text,
+        schema=PhotoScan, images=[image_bytes], on_mode_resolved=_remember_mode(db, cfg),
+    )

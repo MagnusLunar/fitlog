@@ -27,6 +27,9 @@
 {% if food and not food.active %}
 <p class="notice warn">这个食物已停用：搜索和快速录入里不会出现它。需要时在页面下方重新启用。</p>
 {% endif %}
+{% if label_scan and label_from == 'diary' %}
+<a href="/diary?date={{ label_date }}" data-photo-retry="meal" hidden>这是一餐饭菜？按一餐重新识别</a>
+{% endif %}
 {% if label_hints or label_notes %}
 <div class="notice warn label-scan-hints">
   {% for h in label_hints or [] %}<div>{{ h }}</div>{% endfor %}

@@ -16,11 +16,12 @@ from app.core.energy import (
     AdaptiveTDEE,
     activity_factor,
     adaptive_tdee,
-    bmr_mifflin_st_jeor,
+    bmr_for,
 )
 from app.core.nutrition import Nutrition, add_all, macro_kcal_share
 from app.core.trend import moving_average
 from app.models import Exercise
+from app.services import body_comp
 from app.services import diary as diary_service
 from app.services import exercise as exercise_service
 from app.services import weight as weight_service
@@ -42,6 +43,7 @@ class DaySummary:
     tdee: float | None = None         # 公式估算：BMR × 活动系数 + 当日运动
     balance: float | None = None      # 净差值 = 摄入 − 总消耗（正数 = 盈余）
     in_progress: bool = False         # 这一天还没过完（= 今天）
+    body_fat_pct: float | None = None
 
     @property
     def intake_kcal(self) -> float | None:
@@ -61,6 +63,7 @@ class EnergyBasis:
     goals: Goals
     net_exercise: bool
     missing: list[str]
+    body_points: list[body_comp.Point] = field(default_factory=list)
 
 
 def energy_basis(db: Session) -> EnergyBasis:
@@ -70,8 +73,11 @@ def energy_basis(db: Session) -> EnergyBasis:
         (profile.sex, "性别"), (profile.birth_year, "出生年份"), (profile.height_cm, "身高")) if not value]
     if weight_service.latest(db) is None:
         missing.append("体重记录")
+    history = body_comp.points(db, profile) if profile.bmr_formula == "auto" else []
+    if not profile.birth_year and body_comp.recent_point(history, today_local()):
+        missing.remove("出生年份")
     # 任务 060：「扣除静息部分」已停用，能量平衡一律用运动原值（MET × 体重 × 时长），和页面上显示的一致
-    return EnergyBasis(profile, goals, False, missing)
+    return EnergyBasis(profile, goals, False, missing, history)
 
 
 def _weight_for_bmr(day: date, weights: dict[date, float], average: float | None) -> float | None:
@@ -113,10 +119,11 @@ def daily_summaries(db: Session, start: date, end: date, basis: EnergyBasis | No
             in_progress=(day == today),
         )
         bmr_weight = _weight_for_bmr(day, weights, average[day])
-        if profile.complete and bmr_weight:
-            age = day.year - profile.birth_year
-            if age > 0:
-                summary.bmr = bmr_mifflin_st_jeor(profile.sex, bmr_weight, profile.height_cm, age)
+        if bmr_weight:
+            age = day.year - profile.birth_year if profile.birth_year else None
+            summary.body_fat_pct = body_comp.body_fat_on(basis.body_points, day)
+            summary.bmr = bmr_for(profile.sex, bmr_weight, profile.height_cm, age, summary.body_fat_pct)
+            if summary.bmr is not None:
                 # 公式估算的每日总消耗 = BMR × 活动系数 + 当日运动消耗
                 summary.tdee = summary.bmr * activity_factor(profile.activity) + summary.exercise_for_balance
                 if nutrition is not None:

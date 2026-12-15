@@ -3333,7 +3333,7 @@
     if (diaryDay.getAttribute("data-keep-add-open") === "1") {
       openDiaryAddSheet(null, !diaryAddCtrl.isPushed(), true);
       var qc = document.getElementById("quick-confirm");
-      if (qc) qc.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (qc && !qc.querySelector("[data-photo-thumb]")) qc.scrollIntoView({ behavior: "smooth", block: "nearest" });
       return;
     }
     if (diaryAddCtrl.isPushed() || document.body.classList.contains("diary-add-open")) {
@@ -3577,6 +3577,10 @@
     });
   }
 
+  function labelTipKey() {
+    return labelScanCtx.from === "diary" ? "fitlog_photo_tip_seen" : LABEL_TIP_KEY;
+  }
+
   function openLabelTipDialog(unconfigured) {
     var dlg = getLabelTipDialog();
     if (!dlg) return;
@@ -3584,13 +3588,16 @@
     var msgEl = dlg.querySelector("[data-label-tip-msg]");
     var okBtn = dlg.querySelector("[data-label-tip-ok]");
     var setLink = dlg.querySelector("[data-label-tip-settings]");
+    var diary = labelScanCtx.from === "diary";
+    dlg.querySelector("[data-photo-tip]").hidden = !diary || unconfigured;
+    msgEl.hidden = diary && !unconfigured;
     if (unconfigured) {
       if (titleEl) titleEl.textContent = "请先配置 AI 模型";
-      if (msgEl) msgEl.textContent = "拍标签需要支持识图的 AI 模型（例如 DeepSeek 等多模态模型），请先在 设置 → AI 里配置。";
+      if (msgEl) msgEl.textContent = (diary ? "拍照" : "拍标签") + "需要支持识图的 AI 模型（例如 DeepSeek 等多模态模型），请先在 设置 → AI 里配置。";
       if (okBtn) okBtn.hidden = true;
       if (setLink) setLink.hidden = false;
     } else {
-      if (titleEl) titleEl.textContent = "拍营养成分表";
+      if (titleEl) titleEl.textContent = diary ? "拍照记录" : "拍营养成分表";
       if (msgEl) msgEl.textContent = "拍标签需要支持识图的 AI 模型（例如 DeepSeek 等多模态模型），在 设置 → AI 里配置。";
       if (okBtn) okBtn.hidden = false;
       if (setLink) setLink.hidden = true;
@@ -3662,7 +3669,133 @@
     });
   }
 
-  function uploadLabelFile(file) {
+  var PHOTO_KEY = "fitlog.diaryPhoto";
+  function clearPhoto() {
+    try { sessionStorage.removeItem(PHOTO_KEY); } catch (e) { /* 禁用存储 */ }
+  }
+
+  function readPhoto() {
+    try { return JSON.parse(sessionStorage.getItem(PHOTO_KEY)); } catch (e) { return null; }
+  }
+
+  function cachePhoto(blob) {
+    clearPhoto();
+    return new Promise(function (resolve) {
+      var reader = new FileReader();
+      reader.onloadend = function () {
+        try {
+          if (reader.result) sessionStorage.setItem(PHOTO_KEY, JSON.stringify({
+            url: reader.result, text: labelScanCtx.text, date: labelScanCtx.date, meal: labelScanCtx.meal
+          }));
+        } catch (e) { /* 配额不足时仍可确认 */ }
+        resolve(blob);
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function updatePhotoTotals() {
+    var total = document.querySelector("[data-photo-total]");
+    if (!total) return;
+    var sum = [0, 0, 0, 0];
+    function macros(a) {
+      function fmt(n) { return Math.round(n * 10) / 10; }
+      return Math.round(a[0]) + " kcal · 蛋白 " + fmt(a[1]) + " · 脂肪 " + fmt(a[2]) + " · 碳水 " + fmt(a[3]);
+    }
+    document.querySelectorAll("[data-photo-item]").forEach(function (row) {
+      var choice = row.querySelector("input[type=radio][name$='-food_id']:checked");
+      var food = choice && choice.value !== "new" ? choice : null;
+      var per = ["kcal", "protein", "fat", "carbs"].map(function (key) {
+        var field = row.querySelector("input[name$='-" + key + "']");
+        return Number(food ? food.dataset[key] : field ? field.value : row.dataset[key]) || 0;
+      });
+      var grams = Math.max(0, Number(row.querySelector("input[name$='-grams']").value));
+      var values = per.map(function (v) { return v * grams / 100; });
+      if (row.querySelector(".quick-include input").checked) {
+        values.forEach(function (v, i) { sum[i] += v; });
+      }
+      var origin = row.querySelector("[data-photo-origin]");
+      if (origin) {
+        origin.hidden = !!food;
+        row.querySelector("[data-photo-per]").textContent = food ? "食物库：" + food.dataset.label : "每 100 g " + macros(per);
+      }
+      var result = row.querySelector("[data-photo-result]");
+      if (!origin && !food && row.querySelector(".quick-choices")) {
+        result.textContent = "选定后计入合计";
+        return;
+      }
+      if (result) result.textContent = "→ " + (origin && !food ? Math.round(values[0]) + " kcal" : macros(values));
+    });
+    total.textContent = "合计约 " + macros(sum);
+  }
+
+  function initPhoto() {
+    var retry = document.querySelector("[data-photo-retry]");
+    if (!retry) return;
+    updatePhotoTotals();
+    var photo = readPhoto();
+    retry.hidden = !photo;
+    var thumb = document.querySelector("[data-photo-thumb]");
+    if (thumb && photo) {
+      thumb.src = photo.url;
+      thumb.hidden = false;
+    }
+  }
+
+  document.addEventListener("input", function (evt) {
+    if (evt.target.closest("[data-photo-item]")) updatePhotoTotals();
+  });
+  document.addEventListener("htmx:afterSwap", function (evt) {
+    var day = document.getElementById("diary-day");
+    if (!day || !isDiaryDaySwap(evt, day)) return;
+    if (day.querySelector("[data-photo-thumb]")) initPhoto();
+    else clearPhoto();
+  });
+  document.addEventListener("fitlog:main-swapped", initPhoto);
+  initPhoto();
+
+  function retryPhoto(photo, force) {
+    labelScanCtx = { from: "diary", date: photo.date, meal: photo.meal, text: photo.text,
+                     trigger: document.querySelector("[data-scan-url]") };
+    fetch(photo.url).then(function (resp) { return resp.blob(); })
+      .then(function (blob) { uploadLabelFile(blob, force); })
+      .catch(function () { showToast("无法读取照片，请重新拍摄。"); });
+  }
+
+  document.addEventListener("click", function (evt) {
+    var retry = evt.target.closest("[data-photo-retry]");
+    if (!retry) return;
+    evt.preventDefault();
+    var photo = readPhoto();
+    if (!photo || labelScanBusy) return;
+    if (retry.dataset.photoRetry === "meal") {
+      // 先回当天，再复用饮食页的提交和抽屉初始化。一次性标记避免刷新重复识别。
+      try {
+        sessionStorage.setItem("fitlog.retryMeal", document.querySelector("[name=label_meal]").value);
+        location.replace(retry.href);
+      } catch (e) { showToast("请回饮食页重新拍摄。"); }
+    } else {
+      photo.meal = document.querySelector("#quick-confirm [name=meal]").value;
+      retryPhoto(photo, "label");
+    }
+  });
+
+  if (document.getElementById("diary-day")) {
+    var retryMeal;
+    try {
+      retryMeal = sessionStorage.getItem("fitlog.retryMeal");
+      sessionStorage.removeItem("fitlog.retryMeal");
+    } catch (e) { /* 禁用存储 */ }
+    var lastPhoto = readPhoto();
+    if (retryMeal && lastPhoto && lastPhoto.date === document.getElementById("diary-day").dataset.ctxDate) {
+      lastPhoto.meal = retryMeal;
+      retryPhoto(lastPhoto, "meal");
+    } else clearPhoto();
+  } else if (!document.querySelector("[data-photo-retry]")) {
+    clearPhoto();
+  }
+
+  function uploadLabelFile(file, force) {
     if (!file || labelScanBusy) return;
     setLabelScanBusy(true);
     var controller = typeof AbortController === "function" ? new AbortController() : null;
@@ -3672,17 +3805,23 @@
       if (controller) controller.abort();
     }, LABEL_TIMEOUT_MS);
 
-    compressLabelImage(file).then(function (blob) {
+    var diary = labelScanCtx.from === "diary";
+    var compressed = force ? Promise.resolve(file) : compressLabelImage(file);
+    compressed.then(function (blob) {
       if (blob.size > 4 * 1024 * 1024) {
         throw new Error("图片压缩后仍超过 4 MB，请换一张清晰度适中的照片重试。");
       }
+      return diary && !force ? cachePhoto(blob) : blob;
+    }).then(function (blob) {
       var fd = new FormData();
       var uploadName = blob.type === "image/png" ? "label.png" : (blob.type === "image/webp" ? "label.webp" : "label.jpg");
       fd.append("image", blob, uploadName);
       if (labelScanCtx.meal) fd.append("meal", labelScanCtx.meal);
       if (labelScanCtx.from) fd.append("from", labelScanCtx.from);
       if (labelScanCtx.date) fd.append("date", labelScanCtx.date);
-      return fetch("/foods/label/scan", {
+      if (diary) fd.append("text", labelScanCtx.text);
+      if (force) fd.append("force", force);
+      return fetch(diary ? labelScanCtx.trigger.dataset.scanUrl : "/foods/label/scan", {
         method: "POST",
         body: fd,
         headers: { "X-Requested-With": "fetch", "Accept": "application/json" },
@@ -3690,11 +3829,19 @@
         signal: controller ? controller.signal : undefined,
       });
     }).then(function (resp) {
+      if (diary && resp.ok && !resp.redirected && (resp.headers.get("content-type") || "").includes("text/html")) {
+        return resp.text().then(function (html) { return { html: html }; });
+      }
       return resp.json().catch(function () { return {}; }).then(function (data) {
         return { ok: resp.ok, status: resp.status, data: data };
       });
     }).then(function (res) {
       clearTimeout(timer);
+      if (res.html) {
+        setLabelScanBusy(false);
+        window.htmx.swap("#diary-day", res.html, { swapStyle: "outerHTML", settleDelay: 20 });
+        return;
+      }
       if (res.ok && res.data && res.data.ok && res.data.redirect) {
         var targetUrl = res.data.redirect;
         if (diaryAddCtrl.isOpen()) {
@@ -3738,13 +3885,14 @@
           if (dInp && dInp.value) scanDate = dInp.value;
         }
       }
-      labelScanCtx = { from: from, meal: meal, date: scanDate, trigger: scanBtn };
+      labelScanCtx = { from: from, meal: meal, date: scanDate, trigger: scanBtn,
+                       text: from === "diary" ? document.getElementById("quick-text").value : "" };
       if (!isLlmReady()) {
         openLabelTipDialog(true);
         return;
       }
       var seen = false;
-      try { seen = window.localStorage.getItem(LABEL_TIP_KEY) === "1"; } catch (e) { seen = false; }
+      try { seen = window.localStorage.getItem(labelTipKey()) === "1"; } catch (e) { seen = false; }
       if (!seen) {
         openLabelTipDialog(false);
         return;
@@ -3754,7 +3902,7 @@
     }
     var tipOk = evt.target.closest ? evt.target.closest("[data-label-tip-ok]") : null;
     if (tipOk) {
-      try { window.localStorage.setItem(LABEL_TIP_KEY, "1"); } catch (e) { /* 忽略 */ }
+      try { window.localStorage.setItem(labelTipKey(), "1"); } catch (e) { /* 忽略 */ }
       closeDialog(getLabelTipDialog());
       openLabelFilePicker();
       return;

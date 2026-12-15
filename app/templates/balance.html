@@ -17,7 +17,7 @@
   </div>
 </div>
 
-{% if basis.missing %}
+{% if basis.missing and current.bmr is none %}
 <p class="notice warn">
   还缺少{{ basis.missing|join('、') }}，暂时无法估算基础代谢和每日总消耗。
   <a href="/settings#settings-profile">填写个人资料</a> · <a href="/weight">记录体重</a>
@@ -28,8 +28,8 @@
   <div class="stat">
     <div class="stat-label">基础代谢{{ info_pop('bal-bmr-tip', '基础代谢说明') }}</div>
     <div class="stat-value">{{ current.bmr|num(0) or '—' }} <small>kcal/天</small></div>
-    <div class="stat-foot muted">按身高体重年龄估算</div>
-    <small id="bal-bmr-tip" class="muted info-tip-panel stat-tip" data-info-panel data-info-hidden hidden>基础代谢（英文 BMR）是安静躺着一天消耗的热量。这里用 Mifflin-St Jeor 公式，由性别、年龄、身高、体重算出。</small>
+    <div class="stat-foot muted">{{ '按瘦体重估算' if current.body_fat_pct else '按身高体重年龄估算' }}</div>
+    <small id="bal-bmr-tip" class="muted info-tip-panel stat-tip" data-info-panel data-info-hidden hidden>基础代谢（英文 BMR）是安静躺着一天消耗的热量。{% if current.body_fat_pct %}这里用 Katch-McArdle 公式，按体重和体脂率估算瘦体重后算出。{% else %}这里用 Mifflin-St Jeor 公式，由性别、年龄、身高、体重算出。{% endif %}</small>
   </div>
   <div class="stat">
     <div class="stat-label">公式估算的日常消耗</div>

@@ -441,6 +441,71 @@ def food_new(request: Request, name: str = "", scan: str = "", db: Session = Dep
     )
 
 
+async def read_scan_image(form: FormData) -> bytes:
+    upload = form.get("image")
+    if not isinstance(upload, UploadFile):
+        raise ValueError("请先选择要识别的标签照片")
+
+    content_type = (upload.content_type or "").split(";", 1)[0].strip().lower()
+    if content_type not in ALLOWED_LABEL_MIME:
+        await upload.close()
+        raise ValueError("只支持 JPG、PNG 或 WebP 格式的图片")
+
+    chunks: list[bytes] = []
+    total = 0
+    try:
+        while True:
+            chunk = await upload.read(64 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_LABEL_BYTES:
+                raise ValueError("图片过大（最大支持 4 MB），请压缩或重新拍摄")
+            chunks.append(chunk)
+    finally:
+        await upload.close()
+
+    if total == 0:
+        raise ValueError("上传的图片为空")
+
+    image_bytes = b"".join(chunks)
+    if not _looks_like_allowed_image(image_bytes):
+        raise ValueError("文件内容不是有效的 JPG、PNG 或 WebP 图片")
+
+    return image_bytes
+
+
+def label_payload(scan_result, meal: str, source_from: str, label_date: str) -> dict:
+    per100 = convert_label_to_per100(scan_result)
+    v = {
+        "name": per100.name_guess,
+        "aliases": "",
+        "state": "na",
+        "kcal": per100.kcal,
+        "protein": per100.protein,
+        "fat": per100.fat,
+        "carbs": per100.carbs,
+        "fiber": per100.fiber,
+        "sugar": per100.sugar,
+        "sodium_mg": per100.sodium_mg,
+        "note": "",
+        "category": "",
+        "is_drink": "",
+        "drink_water_pct": "",
+        "portions": [],
+    }
+
+    return {
+        "v": v, "meal": meal, "source_from": source_from, "label_date": label_date,
+        "hints": list(per100.hints), "notes": per100.notes,
+    }
+
+
+def label_redirect(payload: dict):
+    token = _store_scan_payload(payload)
+    return JSONResponse({"ok": True, "redirect": f"/foods/new?scan={token}"})
+
+
 @router.post("/foods/label/scan")
 async def food_label_scan(
     request: Request,
@@ -467,85 +532,28 @@ async def food_label_scan(
             llm_ready=llm_tasks.load_llm(db).configured,
         )
 
-    upload = form.get("image")
-    if not isinstance(upload, UploadFile):
-        return reject("请先选择要识别的标签照片", status_code=400)
-
-    content_type = (upload.content_type or "").split(";", 1)[0].strip().lower()
-    if content_type not in ALLOWED_LABEL_MIME:
-        await upload.close()
-        return reject("只支持 JPG、PNG 或 WebP 格式的图片", status_code=400)
-
-    chunks: list[bytes] = []
-    total = 0
     try:
-        while True:
-            chunk = await upload.read(64 * 1024)
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > MAX_LABEL_BYTES:
-                return reject("图片过大（最大支持 4 MB），请压缩或重新拍摄", status_code=400)
-            chunks.append(chunk)
-    finally:
-        await upload.close()
-
-    if total == 0:
-        return reject("上传的图片为空", status_code=400)
-
-    image_bytes = b"".join(chunks)
-    if not _looks_like_allowed_image(image_bytes):
-        return reject("文件内容不是有效的 JPG、PNG 或 WebP 图片", status_code=400)
+        image_bytes = await read_scan_image(form)
+    except ValueError as exc:
+        return reject(str(exc))
 
     try:
         scan_result = await run_in_threadpool(llm_tasks.scan_nutrition_label, db, image_bytes)
-        per100 = convert_label_to_per100(scan_result)
+        payload = label_payload(scan_result, meal, source_from, label_date)
     except (LLMError, LabelScanError) as exc:
         return reject(str(exc), status_code=422 if wants_json else 200)
-    finally:
-        del image_bytes, chunks
-
-    v = {
-        "name": per100.name_guess,
-        "aliases": "",
-        "state": "na",
-        "kcal": per100.kcal,
-        "protein": per100.protein,
-        "fat": per100.fat,
-        "carbs": per100.carbs,
-        "fiber": per100.fiber,
-        "sugar": per100.sugar,
-        "sodium_mg": per100.sodium_mg,
-        "note": "",
-        "category": "",
-        "is_drink": "",
-        "drink_water_pct": "",
-        "portions": [],
-    }
 
     if wants_json:
-        token = _store_scan_payload({
-            "v": v,
-            "meal": meal,
-            "source_from": source_from,
-            "label_date": label_date,
-            "hints": list(per100.hints),
-            "notes": per100.notes,
-        })
-        return JSONResponse({"ok": True, "redirect": f"/foods/new?scan={token}"})
+        return label_redirect(payload)
 
+    v = payload["v"]
     dup = food_service.find_active_by_name(db, v["name"], "na") if v["name"] else None
     return render(
         request,
         "food_form.html",
         **_label_scan_ctx(
             db,
-            v=v,
-            meal=meal,
-            source_from=source_from,
-            label_date=label_date,
-            hints=list(per100.hints),
-            notes=per100.notes,
+            **payload,
             dup_food=dup,
             notice="以下数值由 AI 从标签识别，核对后保存",
         ),

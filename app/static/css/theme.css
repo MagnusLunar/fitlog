@@ -648,7 +648,18 @@ a.tag.tag-link:hover, button.tag.tag-link:hover { background: var(--move-blob); 
 .measure-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 10px; margin: 1rem 0 1.1rem; }
 .measure-minis .b-mini { background: var(--food-soft); }
 .measure-minis .b-mini .b-mid { font-size: 1.35rem; }
-.measure-form { display: grid; grid-template-columns: 9.5rem repeat(6, minmax(0, 1fr)) auto; gap: 0.6rem; align-items: end; }
+.measure-form { display: grid; grid-template-columns: 9.5rem repeat(7, minmax(0, 1fr)) auto; gap: 0.6rem; align-items: end; }
+body.page-weight .w-bodycomp .measure-minis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.w-bodycomp .b-mini { display: flex; flex-direction: column; }
+body.page-weight .w-bodycomp .measure-minis .bc-change { margin-top: auto; padding-top: 3px; }
+.w-bodycomp #weight-body-tip { font-size: 0.82rem; }
+.w-bodycomp .b-mid .bc-grade {
+  background: var(--food-tint); color: var(--food-deep); border-radius: 8px;
+  font-size: 11px; padding: 2px 4px; vertical-align: middle;
+}
+.w-bodycomp .chart-box { height: 165px; margin: 10px 0; }
+.w-bodycomp .bc-metrics { display: block; margin-top: 8px; }
+.w-bodycomp .bc-metrics span { display: inline-block; }
 .measure-form label { margin: 0; font-size: 0.78rem; font-weight: 700; color: var(--ink2); }
 .measure-form input { margin: 0.3rem 0 0; }
 .measure-form button { margin: 0; padding: 0.62rem 1.3rem; }
@@ -4814,7 +4825,15 @@ small.field-err {
     font-size: 12.5px; line-height: 1.35;
   }
 
-  /* 6. 围度（≤650px） */
+  /* 6. 体成分和围度（≤650px） */
+  body.page-weight .w-bodycomp { padding: 12px 14px; }
+  body.page-weight .w-bodycomp .b-head { margin-bottom: 8px; }
+  body.page-weight .w-bodycomp .b-head h2 { font-size: 14px; gap: 5px; }
+  body.page-weight .w-bodycomp .b-ic { width: 24px; height: 24px; font-size: 13px; }
+  body.page-weight .w-bodycomp .measure-minis .b-mini { padding: 8px; }
+  body.page-weight .w-bodycomp .seg-switch button { padding: 5px 10px; font-size: 13px; }
+  body.page-weight .w-bodycomp .chart-box { height: 100px; }
+  body.page-weight .w-bodycomp small.muted { font-size: 12px; }
   body.page-weight .w-measure {
     padding: 12px 14px;
   }
@@ -4848,7 +4867,7 @@ small.field-err {
     font-size: 10.5px; line-height: 1.3; margin-top: 2px;
   }
 
-  /* 围度记录表单：第一行 [📅 日期] ... [记录]；下面 3×2 输入框 */
+  /* 围度记录表单：第一行 [📅 日期] ... [记录]；下面每行 3 个输入框 */
   body.page-weight .measure-form {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -7778,3 +7797,34 @@ input.aconf-input[type="text"]:focus {
 .aconf-err[hidden] { display: none; }
 dialog.aconf-dialog.has-input .aconf-acts { flex-direction: column; gap: 8px; }
 dialog.aconf-dialog.has-input button.aconf-btn { flex: none; width: 100%; }
+
+/* 饮食 · 拍照确认。取根节点的黄底提醒色，随深浅模式切换。 */
+:root { --photo-est-bg: var(--warn-bg); --photo-est-fg: var(--warn-fg); }
+.photo-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.photo-heading img { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; }
+.photo-heading .muted, .photo-warning, [data-photo-item] .quick-match,
+.photo-edit summary { font-size: .82rem; line-height: 1.5; }
+.photo-warning { margin: 0 0 12px; padding: 9px 12px; }
+[data-photo-item] .quick-include { min-width: 0; overflow-wrap: anywhere; }
+[data-photo-item] .photo-weight { background: var(--ok-bg); color: var(--ok-fg); white-space: nowrap; }
+[data-photo-item="estimated"] .photo-weight,
+[data-photo-item="estimated"] .grams-field input {
+  background: var(--photo-est-bg); color: var(--photo-est-fg); border-color: var(--food-bar);
+}
+.photo-edit { margin: 4px 0 0; padding: 0; border: none; }
+.photo-edit summary { color: var(--ink2); font-weight: 700; list-style: none; cursor: pointer; }
+.photo-edit summary::after { display: none; }
+.photo-edit .quick-new { min-width: 0; }
+#quick-confirm .photo-retry {
+  display: block; margin: 8px auto 0; padding: 4px; font-size: .8rem;
+  background: transparent; border: 0; color: var(--food-deep); box-shadow: none;
+}
+#quick-confirm .photo-retry[hidden] { display: none; }
+[data-photo-tip] { font-size: .93rem; padding-left: 1.25rem; }
+
+@media (max-width: 640px) {
+  /* 确认时沿用卡片底部的餐次选择器，避免两个入口挤占抽屉。 */
+  .diary-add-sheet:has(.photo-heading) #diary-add,
+  .diary-add-sheet:has(.photo-heading) .md-sheet-top { display: none; }
+  .diary-add-sheet:has(.photo-heading) #quick-confirm { scroll-margin-block: 16px; }
+}

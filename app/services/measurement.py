@@ -15,6 +15,7 @@ from app.timeutil import utcnow
 KINDS: list[tuple[str, str]] = [
     ("chest", "胸围"),
     ("waist", "腰围"),
+    ("neck", "颈围"),
     ("hip", "臀围"),
     ("arm", "上臂围"),
     ("thigh", "大腿围"),

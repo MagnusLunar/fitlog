@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app.core.body import lean_mass
 from app.core.trend import linear_regression, slope_per_day
 
 # 活动系数（Harris-Benedict 活动因子的常用取值）。
@@ -42,6 +43,20 @@ def bmr_mifflin_st_jeor(sex: str, weight_kg: float, height_cm: float, age: int) 
         raise ValueError("体重、身高、年龄必须为正数")
     base = 10.0 * weight_kg + 6.25 * height_cm - 5.0 * age
     return base + (5.0 if sex == "male" else -161.0)
+
+
+def bmr_katch_mcardle(lean_kg: float) -> float:
+    return 370 + 21.6 * lean_kg
+
+
+def bmr_for(sex: str | None, weight_kg: float, height_cm: float | None, age: int | None,
+            body_fat_pct: float | None = None) -> float | None:
+    """调用方仅在自动模式传入有效期内的体脂率。"""
+    if body_fat_pct is not None:
+        return bmr_katch_mcardle(lean_mass(weight_kg, body_fat_pct))
+    if sex and height_cm and age and age > 0:
+        return bmr_mifflin_st_jeor(sex, weight_kg, height_cm, age)
+    return None
 
 
 def activity_factor(level: str) -> float:
@@ -143,6 +158,7 @@ def recommend_goals(
     activity: str = "sedentary",
     protein_per_kg: float = 1.8,
     fat_per_kg: float = 0.8,
+    body_fat_pct: float | None = None,
 ) -> GoalRecommendation:
     """按体重推荐每日目标。规则：
 
@@ -159,7 +175,8 @@ def recommend_goals(
     protein = round(weight_kg * protein_per_kg)
     fat = round(weight_kg * fat_per_kg)
 
-    if not (sex and age and height_cm):
+    bmr = bmr_for(sex, weight_kg, height_cm, age, body_fat_pct)
+    if bmr is None:
         return GoalRecommendation(
             protein_g=protein,
             fat_g=fat,
@@ -169,7 +186,6 @@ def recommend_goals(
             note="个人资料不完整，只推荐了蛋白质和脂肪；填写性别、出生年份、身高后可推荐热量和碳水。",
         )
 
-    bmr = bmr_mifflin_st_jeor(sex, weight_kg, height_cm, age)
     maintenance = bmr * activity_factor(activity)
     if target_weight_kg is not None and target_weight_kg < weight_kg - 0.5:
         kcal = max(bmr, maintenance - min(500.0, maintenance * 0.20))

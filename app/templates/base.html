@@ -144,6 +144,11 @@
     <div class="label-tip-inner">
       <h3 id="label-tip-title" data-label-tip-title>拍营养成分表</h3>
       <p class="label-tip-msg" data-label-tip-msg>拍标签需要支持识图的 AI 模型（例如 DeepSeek 等多模态模型），在 设置 → AI 里配置。</p>
+      <ul data-photo-tip hidden>
+        <li>拍一整盘饭菜，或包装上的营养成分表都可以，会自动判断。</li>
+        <li><strong>先称重，把克数写在输入框里再拍</strong>（例如：米饭 210，番茄炒蛋 180），热量误差约 ±7%；不称也能记，但误差会大很多。</li>
+        <li>拍成分表时尽量拍正、拍清楚。</li>
+      </ul>
       <div class="label-tip-acts">
         <button type="button" class="secondary outline" data-label-tip-cancel>取消</button>
         <a href="/settings#settings-llm" role="button" data-label-tip-settings hidden>去设置</a>
@@ -154,7 +159,7 @@
   <div id="label-scan-busy" class="label-scan-busy" role="status" aria-live="polite" hidden>
     <div class="label-scan-busy-card">
       <span class="label-scan-spinner" aria-hidden="true"></span>
-      <span>识别中…</span>
+      <span>正在识别照片…</span>
     </div>
   </div>
   {% endif %}

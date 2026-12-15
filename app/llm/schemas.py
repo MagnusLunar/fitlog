@@ -349,3 +349,22 @@ class NutritionLabelScan(SchemaModel):
     sodium_unit: Literal["mg", "g"] | None
     name_guess: str | None
     notes: str | None
+
+
+@dataclass
+class PhotoItem(SchemaModel):
+    name: str
+    grams: float
+    weighed: bool
+    state: Literal["raw", "cooked", "na"]
+    kcal_100g: float
+    protein_100g: float
+    fat_100g: float
+    carb_100g: float
+
+
+@dataclass
+class PhotoScan(SchemaModel):
+    kind: Literal["label", "meal", "none"]
+    label: NutritionLabelScan | None
+    items: list[PhotoItem]

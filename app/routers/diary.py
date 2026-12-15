@@ -6,14 +6,19 @@ from datetime import date, timedelta
 
 from app.web import APIRouter, Depends, HTTPException, JSONResponse, Request
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
 
 from app import settings_store
 from app.core import undo as undo_store
+from app.core.label import LabelScanError
 from app.core.nutrition import for_grams
 from app.db import get_db
 from app.forms import FormError, form_data, parse_float, text_field
+from app.llm import tasks as llm_tasks
+from app.llm.client import LLMError
 from app.models import Food, MealEntry
+from app.routers.foods import label_payload, label_redirect, read_scan_image
 from app.services import dashboard as dashboard_service
 from app.services import diary as diary_service
 from app.services import quick_entry as quick_service
@@ -263,6 +268,39 @@ def diary_day(request: Request, date: str = "", db: Session = Depends(get_db)):
 
 
 # ---------- 快速录入 ----------
+
+@router.post("/diary/photo")
+async def diary_photo(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    day = _form_day(form)
+    meal = text_field(form, "meal")
+    text = text_field(form, "text")[:1000]
+    force = text_field(form, "force") or None
+
+    def reject(message: str, status: int = 200):
+        if status != 200:
+            return JSONResponse({"error": message}, status_code=status)
+        return _render_day(request, db, day, error=message, quick_text=text,
+                           quick_meal=meal, keep_add_open=True)
+
+    try:
+        image_bytes = await read_scan_image(form)
+    except ValueError as exc:
+        return reject(str(exc), 400)
+    if meal not in MEAL_LABELS:
+        return reject("餐次无效", 400)
+    try:
+        scan = await run_in_threadpool(llm_tasks.scan_photo, db, image_bytes, text, force=force)
+        if scan.kind == "label" and scan.label:
+            return label_redirect(label_payload(scan.label, meal, "diary", day.isoformat()))
+    except LabelScanError:
+        return reject("没读清营养成分表，换个角度、拍清楚一点再试")
+    except LLMError as exc:
+        return reject(str(exc))
+    if scan.kind != "meal" or not scan.items:
+        return reject("照片里没认出食物或营养成分表，换个角度再拍一张")
+    draft = quick_service.build_photo_draft(db, scan, text)
+    return _render_day(request, db, day, draft=draft, quick_text=text, quick_meal=meal, keep_add_open=True)
+
 
 @router.post("/diary/quick")
 def quick_entry(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):

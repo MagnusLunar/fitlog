@@ -1,13 +1,19 @@
 {# 快速录入确认面板里的一项。变量：item（DraftItem）、max_grams #}
 {% from "partials/macros.html" import drink_field, per100_fields, macros_line %}
 {% set p = "item-" ~ item.index ~ "-" %}
-<div class="quick-item {{ 'has-error' if item.error }}" id="quick-item-{{ item.index }}">
+{% macro photo_values(v) -%}
+data-kcal="{{ v.kcal }}" data-protein="{{ v.protein }}" data-fat="{{ v.fat }}" data-carbs="{{ v.carbs }}"
+{%- endmacro %}
+{% set photo_new = photo and item.new %}
+<div class="quick-item {{ 'has-error' if item.error }}" id="quick-item-{{ item.index }}"
+     {% if photo %}data-photo-item="{{ 'estimated' if item.grams_estimated else 'weighed' }}"
+     {{ photo_values(item.food or item.new) }}{% endif %}>
   <input type="hidden" name="{{ p }}kind" value="{{ item.kind }}">
   <input type="hidden" name="{{ p }}raw" value="{{ item.raw }}">
   <input type="hidden" name="{{ p }}from_llm" value="{{ '1' if item.from_llm else '' }}">
   <input type="hidden" name="{{ p }}grams_estimated" value="{{ '1' if item.grams_estimated else '' }}">
   <input type="hidden" name="{{ p }}state_hint" value="{{ item.state_hint }}">
-  {% if item.kind != 'new' %}<input type="hidden" name="{{ p }}name" value="{{ item.name }}">{% endif %}
+  {% if item.kind != 'new' and not photo_new %}<input type="hidden" name="{{ p }}name" value="{{ item.name }}">{% endif %}
 
   <div class="quick-head">
     <label class="inline-check quick-include">
@@ -15,7 +21,9 @@
              aria-label="保存「{{ item.name }}」">
       <strong>{{ item.name }}</strong>
     </label>
-    {% if item.from_llm %}<span class="tag ai">AI 解析</span>{% endif %}
+    {% if photo %}
+    <span class="tag photo-weight">{{ '估' if item.grams_estimated else '⚖ 已称' }}</span>
+    {% elif item.from_llm %}<span class="tag ai">AI 解析</span>{% endif %}
     <span class="grams-field">
       <input type="number" name="{{ p }}grams" value="{{ item.grams }}" inputmode="decimal" step="0.1" min="0.1"
              max="{{ max_grams|num(0) }}" placeholder="克数" aria-label="「{{ item.name }}」的克数">
@@ -26,33 +34,47 @@
   {% if item.error %}<p class="notice err" role="alert">{{ item.error }}</p>{% endif %}
   {% if item.message %}<p class="notice warn">{{ item.message }}</p>{% endif %}
 
+  {% if photo_new %}
+    <p class="quick-match">
+      <span data-photo-origin>新食物 <span class="tag ai">AI 估算</span></span>
+      <span data-photo-per></span> <span data-photo-result></span>
+    </p>
+    {% if item.hint %}<p class="notice warn">{{ item.hint }}</p>{% endif %}
+    <details class="photo-edit" {% if item.error or item.message %}open{% endif %}>
+      <summary>修改营养值{% if item.candidates %} / 换成食物库里的{% endif %} ▾</summary>
+  {% endif %}
   {% if item.kind == 'existing' %}
     {% if item.food %}
     <input type="hidden" name="{{ p }}food_id" value="{{ item.food.id }}">
     <p class="quick-match">
       食物库：{{ food_label(item.food) }}
       {% if item.food.source == 'ai' %}<span class="tag ai">AI 估算</span>{% endif %}
-      {% if item.preview %}<span class="muted">→ {{ macros_line(item.preview) }}</span>{% endif %}
+      {% if photo %}<span class="muted" data-photo-result></span>
+      {% elif item.preview %}<span class="muted">→ {{ macros_line(item.preview) }}</span>{% endif %}
     </p>
     {% endif %}
 
   {% elif item.kind == 'choose' %}
     <input type="hidden" name="{{ p }}candidates" value="{{ item.candidates|map(attribute='id')|join(',') }}">
     <input type="hidden" name="{{ p }}must_choose" value="{{ '1' if item.must_choose else '' }}">
+    {% if photo and item.must_choose %}<span class="muted" data-photo-result></span>{% endif %}
     <fieldset class="quick-choices">
       <legend>
         {% if item.must_choose %}食物库里有多个「{{ item.name }}」，请选择这次吃的是哪一种：
-        {% else %}食物库里没有完全同名的食物。是下面的某一个吗？{% endif %}
+        {% elif photo %}换成食物库里的{% else %}食物库里没有完全同名的食物。是下面的某一个吗？{% endif %}
       </legend>
+      {% if photo_new %}
+      <label><input type="radio" name="{{ p }}food_id" value="new" {% if item.chosen_id in ('', 'new') %}checked{% endif %}>作为新食物保存</label>
+      {% endif %}
       {% for f in item.candidates %}
       <label>
-        <input type="radio" name="{{ p }}food_id" value="{{ f.id }}" {% if item.chosen_id == f.id|string %}checked{% endif %}>
+        <input type="radio" name="{{ p }}food_id" value="{{ f.id }}" {% if photo %}{{ photo_values(f) }} data-label="{{ food_label(f) }}"{% endif %} {% if item.chosen_id == f.id|string %}checked{% endif %}>
         {{ food_label(f) }}
         {% if f.source == 'ai' %}<span class="tag ai">AI 估算</span>{% endif %}
         <small class="muted">{{ f.kcal|num(0) }} kcal/100g</small>
       </label>
       {% endfor %}
-      {% if not item.must_choose %}
+      {% if not item.must_choose and not photo %}
       <label>
         <input type="radio" name="{{ p }}food_id" value="new"
                hx-post="/diary/quick/estimate" hx-trigger="change" hx-vals='{"index": "{{ item.index }}"}'
@@ -63,10 +85,12 @@
       {% endif %}
     </fieldset>
 
-  {% else %}
+  {% endif %}
+  {% if item.kind == 'new' or photo_new %}
     <input type="hidden" name="{{ p }}ai" value="{{ '1' if item.ai else '' }}">
     <input type="hidden" name="{{ p }}confidence" value="{{ item.confidence }}">
     <div class="quick-new">
+      {% if not photo %}
       <p class="muted">
         食物库里没有它。
         {% if item.ai %}
@@ -74,6 +98,7 @@
         {% else %}请填写每 100g 营养值；确认后存入食物库。{% endif %}
       </p>
       {% if item.hint %}<p class="notice warn">{{ item.hint }}</p>{% endif %}
+      {% endif %}
       <div class="grid">
         <label>
           食物名称
@@ -104,5 +129,6 @@
         <input type="text" name="{{ p }}note" value="{{ item.new.note }}">
       </label>
     </div>
+    {% if photo %}</details>{% endif %}
   {% endif %}
 </div>
