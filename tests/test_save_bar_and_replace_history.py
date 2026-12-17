@@ -42,6 +42,9 @@ EXPECTED_EXCLUDED: set[tuple[str, str]] = {
     ("more.html", "/logout"),
     ("login.html", "/login"),
     ("setup.html", "/setup"),
+    ("welcome.html", "/welcome/accept"),
+    ("welcome.html", "/welcome/skip"),
+    ("welcome.html", "/welcome/setup"),
     # 恢复备份（整库替换）
     ("partials/settings_data.html", "/settings/restore"),
     # 从列表/记录页进入新建或编辑页（保留列表页在历史栈中）
@@ -82,7 +85,7 @@ EXPECTED_INCLUDED: set[tuple[str, str]] = {
 def test_all_post_forms_replace_history_classification():
     """全量扫描模板中所有 method=post 表单：应加的都加了，下载/登录/登出/恢复备份及列表入口没加。"""
     forms = _scan_post_forms()
-    assert len(forms) == 36, f"非 htmx POST 表单数量变化（当前 {len(forms)}），请更新清单"
+    assert len(forms) == 39, f"非 htmx POST 表单数量变化（当前 {len(forms)}），请更新清单"
 
     included_seen: set[tuple[str, str]] = set()
     excluded_seen: set[tuple[str, str]] = set()

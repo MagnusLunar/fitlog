@@ -29,3 +29,5 @@ android/app/build/
 android/.idea/
 android/*.iml
 android/app/*.iml
+# 只放在部署主机上的本机设置（依赖镜像、国内 PyPI 镜像）
+docker-compose.override.yml

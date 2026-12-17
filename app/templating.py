@@ -124,6 +124,12 @@ def current_default_meal() -> tuple[str, str]:
     return key, diary_service.MEAL_LABELS[key]
 
 
+def tz_offset_minutes() -> int:
+    """服务器配置时区此刻相对 UTC 的偏移分钟数（如 Asia/Shanghai 为 480）。"""
+    offset = now_local().utcoffset()
+    return int(offset.total_seconds() // 60) if offset is not None else 0
+
+
 def quick_water_ml() -> int:
     """手机「＋」面板快捷喝水按钮的默认量（ml），读不到时用 300。"""
     try:
@@ -152,7 +158,7 @@ def is_llm_ready() -> bool:
 
 # 页面外壳的配色按模块分：首页、饮食（含食物库、食谱）、体重用淡橙；其他页面用淡薄荷。
 # 内容本身的颜色另按内容走（饮食 / 体重 = 橙，运动 = 薄荷），见 app.css 的设计变量。
-FOOD_SHELL_PREFIXES = ("/diary", "/foods", "/recipes", "/weight")
+FOOD_SHELL_PREFIXES = ("/diary", "/foods", "/recipes", "/weight", "/welcome")
 
 
 def shell_for(path: str) -> str:
@@ -272,6 +278,8 @@ templates.env.globals.update(
     nav_active=nav_active,
     mobile_nav_active=mobile_nav_active,
     current_default_meal=current_default_meal,
+    tz_offset_minutes=tz_offset_minutes,
+    meal_labels=diary_service.MEAL_LABELS,
     current_today=today_local,
     day_start_hour=day_start_hour,
     day_hint=day_hint,

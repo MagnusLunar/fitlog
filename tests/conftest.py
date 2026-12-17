@@ -17,11 +17,31 @@ TEST_PASSWORD = "test-password"
 
 @pytest.fixture(scope="session")
 def app():
+    from sqlalchemy import event
+
+    from app import settings_store
+    from app.db import get_engine, new_session, run_migrations
     from app.main import app as web_app
+    from app.models import Setting
+    from app.services.onboarding import PRIVACY_VERSION
 
-    yield web_app
+    # 直接用 app 创建 TestClient 的 APP 模式测试也共用这份已完成设置的库。
+    run_migrations()
+    completed = settings_store.Onboarding(
+        privacy_version=PRIVACY_VERSION, privacy_at="2026-12-17T12:00:00+08:00", guide_done=True)
+    with new_session() as db:
+        settings_store.save(db, completed)
 
-    from app.db import get_engine
+    # 有些客户端测试会在运行中用 create_all 换到独立库，也要写入同样的初始状态。
+    def seed_onboarding(table, connection, **kwargs):
+        if not connection.get_execution_options().get("fresh_user"):
+            connection.execute(table.insert().values(key=completed.KEY, value=completed.model_dump_json()))
+
+    event.listen(Setting.__table__, "after_create", seed_onboarding)
+    try:
+        yield web_app
+    finally:
+        event.remove(Setting.__table__, "after_create", seed_onboarding)
 
     get_engine().dispose()
     # Windows 上打开着的日志文件删不掉，先关掉写到临时目录里的日志文件
@@ -33,6 +53,28 @@ def app():
             root.removeHandler(handler)
             handler.close()
     shutil.rmtree(_TMP_DATA, ignore_errors=True)
+
+
+@pytest.fixture
+def fresh_client(app, monkeypatch, tmp_path):
+    """首次使用专用空库。隔离其他测试的历史记录和同意状态。"""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from starlette.testclient import TestClient
+
+    from app import db
+
+    monkeypatch.setenv("FITLOG_APP_MODE", "1")
+    monkeypatch.delenv("FITLOG_APP_TOKEN", raising=False)
+    engine = create_engine(f"sqlite:///{(tmp_path / 'fresh.db').as_posix()}")
+    db.Base.metadata.create_all(engine.execution_options(fresh_user=True))
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    monkeypatch.setattr(db, "_session_factory", lambda: factory)
+    try:
+        with TestClient(app, follow_redirects=False) as c:
+            yield c
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture(scope="session")

@@ -110,10 +110,18 @@
   </section>
   {% endif %}
 
-  {# 关于：版本、开源地址、检查更新（任务 062）、上次启动耗时、诊断信息 #}
+  {# 关于：功能介绍（任务 073）、版本、隐私说明（任务 072）、开源地址、检查更新（任务 062）、上次启动耗时、诊断信息 #}
   <section class="gen-group" data-gen-group="about">
     <p class="gen-group-title">关于</p>
     <div class="gen-list">
+      <a class="sd-row" href="/settings/guide">
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        </span>
+        <span class="sd-row-label">功能介绍</span>
+        <span class="sd-row-meta">查看</span>
+        <span class="m-more-chev" aria-hidden="true">{{ icon("M9 6l6 6-6 6") }}</span>
+      </a>
       <div class="sd-row is-static" data-gen-version>
         <span class="m-more-ic neutral" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
@@ -121,6 +129,14 @@
         <span class="sd-row-label">版本</span>
         <span class="sd-row-meta num">{{ app_version }}</span>
       </div>
+      <button type="button" class="sd-row" data-sd-open="privacy" aria-haspopup="dialog" aria-controls="sd-privacy-sheet">
+        <span class="m-more-ic neutral" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6zM8 11l3 3 5-5"></path></svg>
+        </span>
+        <span class="sd-row-label">隐私说明</span>
+        <span class="sd-row-meta">查看</span>
+        <span class="m-more-chev" aria-hidden="true">{{ icon("M9 6l6 6-6 6") }}</span>
+      </button>
       <a class="sd-row" href="{{ repo_url }}" target="_blank" rel="noopener" data-gen-repo>
         <span class="m-more-ic neutral" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"></path></svg>
@@ -165,6 +181,16 @@
 
   {# 手机端底部面板遮罩与面板（导出数据 / 备份与恢复 / 通知权限 / 软件更新） #}
   <div id="sd-scrim" class="sd-scrim" hidden></div>
+
+  <div id="sd-privacy-sheet" class="sd-sheet upd-sheet" role="dialog" aria-modal="true" aria-label="隐私说明" hidden>
+    <div class="plus-grab" aria-hidden="true"></div>
+    <div class="md-sheet-top">
+      <h2 class="md-sheet-title">隐私说明</h2>
+      <button type="button" class="md-sheet-close" data-sd-close aria-label="关闭隐私说明">×</button>
+    </div>
+    {% include "partials/privacy_text.html" %}
+    <small>你在 {{ privacy_date }} 同意了本说明</small>
+  </div>
 
   {#- 软件更新（任务 062）：内容由 update.js 按检查结果填；手机是底部抽屉，电脑是居中卡片 -#}
   <div id="sd-update-sheet" class="sd-sheet upd-sheet" role="dialog" aria-modal="true" aria-label="软件更新" hidden>

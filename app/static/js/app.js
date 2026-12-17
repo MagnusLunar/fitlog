@@ -95,6 +95,55 @@
     return isFinite(h) && h > 0 ? h : 0;
   }
 
+  function tzOffsetMinutes() {
+    var raw = document.body ? document.body.getAttribute("data-tz-offset") : null;
+    if (raw === null || raw === "") return null;
+    var n = Number(raw);
+    return isFinite(n) ? n : null;
+  }
+
+  function serverNowParts() {
+    var offset = tzOffsetMinutes();
+    if (offset !== null) {
+      var d = new Date(Date.now() + offset * 60000);
+      return {
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth() + 1,
+        day: d.getUTCDate(),
+        hour: d.getUTCHours(),
+      };
+    }
+    var local = new Date();
+    return {
+      year: local.getFullYear(),
+      month: local.getMonth() + 1,
+      day: local.getDate(),
+      hour: local.getHours(),
+    };
+  }
+
+  // 默认餐次规则必须与 app/services/diary.py 的 default_meal() 一致，改规则要两边一起改
+  function currentDefaultMeal() {
+    var hour = serverNowParts().hour;
+    if (hour < Math.max(4, dayStartHours())) return "night";
+    if (hour < 10) return "breakfast";
+    if (hour < 11) return "snack_am";
+    if (hour < 14) return "lunch";
+    if (hour < 17) return "snack";
+    if (hour < 21) return "dinner";
+    return "night";
+  }
+
+  function readMealLabels() {
+    var el = document.getElementById("plus-sheet");
+    if (!el) return {};
+    try {
+      return JSON.parse(el.getAttribute("data-meal-labels") || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
   function getPageCtxDate() {
     var today = getAppToday();
     var el = document.querySelector("[data-ctx-date]");
@@ -806,6 +855,8 @@
   document.addEventListener("change", function (evt) {
     var sel = evt.target;
     if (!sel.hasAttribute || !sel.hasAttribute("data-meal-sync")) return;
+    var sheet = getDiaryAddSheet();
+    if (sheet) sheet.removeAttribute("data-meal-auto");
     var card = sel.closest("[data-tabs]");
     if (!card) return;
     card.querySelectorAll("[data-meal-sync]").forEach(function (s) {
@@ -1813,6 +1864,7 @@
   // ---------- 共用底部抽屉管理（遮罩 + 返回键 / ESC 关闭 + 历史记录不残留） ----------
   var bottomSheets = [];
   var multiBackPending = null;
+  var bottomSheetOpenSeq = 0;
 
   function isMobileWidth() {
     return Boolean(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
@@ -1825,9 +1877,11 @@
 
     var api = {
       name: opts.name,
+      _openSeq: 0,
       isOpen: opts.isOpen,
       isPushed: function () { return pushed; },
       open: function (shouldPush) {
+        api._openSeq = ++bottomSheetOpenSeq;
         var inheritedPush = false;
         if (!opts.nested) {
           bottomSheets.forEach(function (other) {
@@ -1900,6 +1954,21 @@
     };
     bottomSheets.push(api);
     return api;
+  }
+
+  function topOpenSheet() {
+    var top = null;
+    var topSeq = -1;
+    for (var i = 0; i < bottomSheets.length; i++) {
+      var sheet = bottomSheets[i];
+      if (!sheet.isOpen()) continue;
+      var seq = sheet._openSeq || 0;
+      if (seq >= topSeq) {
+        topSeq = seq;
+        top = sheet;
+      }
+    }
+    return top;
   }
 
   function closeBottomSheets(sheets, onDone) {
@@ -2060,11 +2129,15 @@
     if (ctxBar) ctxBar.hidden = !isPast;
     if (ctxLabel && isPast) ctxLabel.textContent = "记到 " + formatShortDateWeekday(target);
 
+    var defaultMeal = currentDefaultMeal();
+    var mealLabels = readMealLabels();
     plusSheet.querySelectorAll("[data-plus-kind]").forEach(function (link) {
       var kind = link.getAttribute("data-plus-kind");
       if (kind === "diary") {
-        var meal = link.getAttribute("data-default-meal") || "";
-        var url = "/diary?add=" + encodeURIComponent(meal);
+        link.setAttribute("data-default-meal", defaultMeal);
+        var hintEl = link.querySelector(".plus-meal-hint");
+        if (hintEl && mealLabels[defaultMeal]) hintEl.textContent = "→ " + mealLabels[defaultMeal];
+        var url = "/diary?add=" + encodeURIComponent(defaultMeal);
         if (isPast) url += "&date=" + encodeURIComponent(target);
         link.setAttribute("href", url);
       } else if (kind === "weight") {
@@ -2506,14 +2579,30 @@
     if (sheetSelectCtrl && sheetSelectCtrl.isOpen()) syncSheetSelectMaxHeight();
   });
 
+  function syncAutoDiaryMeal(meal) {
+    var sheet = getDiaryAddSheet();
+    if (!sheet || sheet.getAttribute("data-meal-auto") !== "1") return;
+    var targetMeal = meal || currentDefaultMeal();
+    sheet.querySelectorAll("[data-meal-sync]").forEach(function (sel) {
+      sel.value = targetMeal;
+    });
+    syncDiarySheetMeta();
+  }
+
   function openDiaryAddSheet(mealKey, shouldPush, explicitTab) {
     var sheet = getDiaryAddSheet();
     var scrim = getDiaryAddScrim();
     if (!sheet || !scrim) return;
     if (!diaryAddCtrl.isOpen()) resetMultiAdd("diary");
     if (mealKey) {
+      sheet.removeAttribute("data-meal-auto");
       sheet.querySelectorAll("[data-meal-sync]").forEach(function (sel) {
         sel.value = mealKey;
+      });
+    } else if (sheet.getAttribute("data-meal-auto") === "1") {
+      var autoMeal = currentDefaultMeal();
+      sheet.querySelectorAll("[data-meal-sync]").forEach(function (sel) {
+        sel.value = autoMeal;
       });
     }
     if (!explicitTab && !document.getElementById("quick-confirm")) {
@@ -2584,7 +2673,7 @@
         var el = document.getElementById(sheetId);
         var scrim = document.getElementById("sd-scrim");
         if (el) el.hidden = true;
-        var anySdOpen = ["sd-export-sheet", "sd-backup-sheet", "sd-notify-sheet", "sd-update-sheet"].some(function (id) {
+        var anySdOpen = ["sd-export-sheet", "sd-backup-sheet", "sd-notify-sheet", "sd-update-sheet", "sd-privacy-sheet"].some(function (id) {
           var node = document.getElementById(id);
           return Boolean(node && !node.hidden);
         });
@@ -2599,6 +2688,7 @@
   var sdExportCtrl = makeSdSheetCtrl("sd-export", "sd-export-sheet");
   var sdBackupCtrl = makeSdSheetCtrl("sd-backup", "sd-backup-sheet");
   var sdNotifyCtrl = makeSdSheetCtrl("sd-notify", "sd-notify-sheet");
+  var sdPrivacyCtrl = makeSdSheetCtrl("sd-privacy", "sd-privacy-sheet");
   var sdUpdateCtrl = makeSdSheetCtrl("sd-update", "sd-update-sheet");
   // 软件更新面板由 update.js 填内容后打开（任务 062）
   window.fitlogUpdateSheet = {
@@ -2960,6 +3050,8 @@
       sdBackupCtrl.open(true);
     } else if (kind === "notify") {
       sdNotifyCtrl.open(true);
+    } else if (kind === "privacy") {
+      sdPrivacyCtrl.open(true);
     }
   }
 
@@ -2967,6 +3059,7 @@
     if (sdExportCtrl.isOpen()) { sdExportCtrl.close(false); return true; }
     if (sdBackupCtrl.isOpen()) { sdBackupCtrl.close(false); return true; }
     if (sdNotifyCtrl.isOpen()) { sdNotifyCtrl.close(false); return true; }
+    if (sdPrivacyCtrl.isOpen()) { sdPrivacyCtrl.close(false); return true; }
     if (sdUpdateCtrl.isOpen()) { sdUpdateCtrl.close(false); return true; }
     return false;
   }
@@ -3345,12 +3438,10 @@
 
   document.addEventListener("keydown", function (evt) {
     if (evt.key !== "Escape") return;
-    for (var i = bottomSheets.length - 1; i >= 0; i--) {
-      if (bottomSheets[i].isOpen()) {
-        evt.preventDefault();
-        bottomSheets[i].close(false);
-        return;
-      }
+    var top = topOpenSheet();
+    if (top) {
+      evt.preventDefault();
+      top.close(false);
     }
   });
 
@@ -3364,11 +3455,9 @@
     for (var i = bottomSheets.length - 1; i >= 0; i--) {
       if (bottomSheets[i]._handlePopState()) return;
     }
-    for (var j = bottomSheets.length - 1; j >= 0; j--) {
-      if (bottomSheets[j].isOpen()) {
-        bottomSheets[j].close(true);
-        return;
-      }
+    var top = topOpenSheet();
+    if (top) {
+      top.close(true);
     }
   });
 
@@ -4779,6 +4868,7 @@
   }
 
   function fitlogCheckDay(force) {
+    if (document.body && document.body.classList.contains("page-welcome")) return;
     if (dayCheckBusy) return;
     var now = Date.now();
     if (!force && now - dayCheckLastAt < DAY_CHECK_MIN_GAP_MS) return;
@@ -4809,7 +4899,9 @@
   }
   window.fitlogCheckDay = function () { fitlogCheckDay(true); };
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") fitlogCheckDay(false);
+    if (document.visibilityState !== "visible") return;
+    syncAutoDiaryMeal(currentDefaultMeal());
+    fitlogCheckDay(false);
   });
   window.addEventListener("pageshow", function () { fitlogCheckDay(false); });
   window.addEventListener("focus", function () { fitlogCheckDay(false); });

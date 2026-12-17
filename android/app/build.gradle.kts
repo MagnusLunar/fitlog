@@ -38,7 +38,7 @@ android {
         applicationId = "app.fitlog"
         minSdk = 29
         targetSdk = 37
-        versionCode = 18
+        versionCode = 19
         versionName = appVersionName
 
         ndk {

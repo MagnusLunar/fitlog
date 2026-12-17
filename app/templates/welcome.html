@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% set show_nav = false %}
+{% block body_class %} page-welcome{% endblock %}
+{% block title %}{{ "首次设置" if guide else "隐私说明" }} · {{ app_name }}{% endblock %}
+{% block head %}<script src="/static/js/welcome.js?v={{ asset_v }}" defer></script>{% endblock %}
+{% block content %}
+{% if not guide %}
+  <form class="welcome-card" action="/welcome/accept" method="post">
+    <div class="welcome-brand">
+      <img src="/static/favicon.svg" width="48" height="48" alt="">
+      <h1>欢迎使用热量账本</h1>
+    </div>
+    <div class="welcome-scroll" tabindex="0" aria-label="隐私说明">
+      <h2>隐私说明</h2>
+      {% include "partials/privacy_text.html" %}
+    </div>
+    <p class="welcome-error" role="alert" hidden>需要同意隐私说明才能使用热量账本。</p>
+    <div class="welcome-actions">
+      <button type="button" class="welcome-decline">不同意</button>
+      <button type="submit">同意并继续</button>
+    </div>
+  </form>
+{% else %}
+  {% macro number(name, label, unit, low, high, placeholder='', optional=false) %}
+    <label class="guide-field">{{ label }}
+      <span>
+        <input type="number" name="{{ name }}" min="{{ low }}" max="{{ high }}" placeholder="{{ placeholder }}"
+               {% if name == 'birth_year' %}inputmode="numeric" step="1"{% else %}inputmode="decimal" step="any"{% endif %}
+               {% if not optional %}required{% endif %}>
+        <b>{{ unit }}</b>
+      </span>
+    </label>
+  {% endmacro %}
+  <form id="guide-skip" method="post" action="/welcome/skip"></form>
+  <form id="guide" class="welcome-card" method="post" action="/welcome/setup" novalidate>
+    <div class="guide-top">
+      <button type="button" id="guide-back" disabled>上一步</button>
+      <div class="guide-progress" aria-label="设置进度">
+        {% for i in range(4) %}<span aria-label="第 {{ i+1 }} 步" {% if not i %}aria-current="step"{% endif %}></span>{% endfor %}
+      </div>
+      <button type="submit" form="guide-skip">稍后再说</button>
+    </div>
+    <div class="welcome-scroll" aria-live="polite">
+      <div class="guide-step">
+        <h1>基本资料</h1>
+        <p>用这些信息估算你的基础代谢。</p>
+        <fieldset>
+          <legend>性别</legend>
+          <div class="guide-sex">
+          {% for key, label in sex_labels.items() %}
+            <label class="guide-option"><input type="radio" name="sex" value="{{ key }}" required>{{ label }}</label>
+          {% endfor %}
+          </div>
+        </fieldset>
+        {{ number('birth_year', '出生年份', '年', year - 110, year - 5, '例如 1995') }}
+        {{ number('height_cm', '身高', 'cm', 80, 250, '例如 170') }}
+      </div>
+      <div class="guide-step" hidden>
+        <h1>体重</h1>
+        <p>当前体重会保存为今天的称重记录。</p>
+        {{ number('current_weight_kg', '当前体重', 'kg', 20, 400, '例如 65') }}
+        {{ number('target_weight_kg', '目标体重（选填）', 'kg', 20, 400, '例如 60', true) }}
+        <small>想减重或增重就填，维持可以不填。</small>
+      </div>
+      <div class="guide-step" hidden>
+        <h1>日常活动量</h1>
+        <p>只算平时的活动，训练消耗会单独记录。</p>
+        {% for key, label in activities.items() %}
+          <label class="guide-option">
+            <input type="radio" name="activity" value="{{ key }}" required>
+            <span>{{ label.split('（')[0] }}<small>{{ label.split('（')[1].rstrip('）') }}</small></span>
+          </label>
+        {% endfor %}
+      </div>
+      <div class="guide-step" hidden>
+        <h1>每日目标</h1>
+        <p>根据你的资料推荐，可以直接修改。</p>
+        {{ number('kcal', '热量', 'kcal', 500, 10000) }}
+        {{ number('protein_g', '蛋白质', 'g', 0, 1000) }}
+        {{ number('fat_g', '脂肪', 'g', 0, 1000) }}
+        {{ number('carbs_g', '碳水', 'g', 0, 2000) }}
+        <small>按 Mifflin 公式 × 活动系数估算。<span id="guide-note"></span></small>
+      </div>
+    </div>
+    <p class="welcome-error" role="alert" hidden></p>
+    <button type="submit" id="guide-next">下一步</button>
+  </form>
+{% endif %}
+{% endblock %}

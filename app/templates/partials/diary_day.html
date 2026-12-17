@@ -320,7 +320,7 @@
          电脑版 .diary-add-sheet 为 display:contents，原样在右列显示；手机版变为底部弹出的圆角抽屉。未来的日期不能记录，整块不渲染 #}
       {% if not is_future %}
       <div id="diary-add-scrim" class="diary-add-scrim" hidden></div>
-      <div id="diary-add-sheet" class="diary-add-sheet" role="dialog" aria-modal="true" aria-label="添加食物" data-day="{{ day.isoformat() }}"
+      <div id="diary-add-sheet" class="diary-add-sheet" role="dialog" aria-modal="true" aria-label="添加食物" data-day="{{ day.isoformat() }}"{% if quick_meal_auto %} data-meal-auto="1"{% endif %}
            {% for _m in view.meals %} data-m-{{ _m.key }}-label="{{ _m.label }}" data-m-{{ _m.key }}-yesterday="{{ _m.yesterday_count }}" data-m-{{ _m.key }}-entries="{{ _m.entries|length }}"{% endfor %}>
         <div class="md-sheet-chrome">
           <div class="plus-grab" aria-hidden="true"></div>

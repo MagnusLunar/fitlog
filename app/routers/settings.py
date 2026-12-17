@@ -36,6 +36,7 @@ from app.settings_store import (
     ExerciseSettings,
     Goals,
     LLMSettings,
+    Onboarding,
     DaySettings,
     Profile,
     QuickSettings,
@@ -141,6 +142,7 @@ def settings_page(
     ctx = {**_llm_ctx(db), **_profile_ctx(db), **_goals_ctx(db), **_exercise_ctx(db),
            **_password_ctx(), "data_notice": data_notice, "data_error": data_error,
            "last_backup_label": backup_service.last_backup_label(),
+           "privacy_date": settings_store.load(db, Onboarding).privacy_at[:10],
            "backup_overdue": backup_service.backup_overdue_days(db) if is_app_mode() else None,
            "day_start_value": settings_store.load(db, DaySettings).day_start_hour,
            "day_start_hours": list(range(settings_store.DAY_START_MIN_HOUR, settings_store.DAY_START_MAX_HOUR + 1))}
@@ -512,6 +514,11 @@ def save_exercise(
     count = workout_service.recalc_all(db)
     notice = "已保存" + (f"，并按新参数重新计算了 {count} 次训练" if count else "")
     return render(request, "partials/settings_exercise.html", **_exercise_ctx(db, notice=notice))
+
+
+@router.get("/guide")
+def settings_guide(request: Request):
+    return render(request, "settings_guide.html")
 
 
 @router.get("/exercise/calibrate")

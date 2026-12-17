@@ -186,3 +186,30 @@ def test_mobile_add_sheet_picker_layout_css_and_viewport_sync():
     js = Path("app/static/js/app.js").read_text(encoding="utf-8")
     assert "syncDiarySheetMaxHeight" in js
     assert "window.visualViewport" in js
+
+
+def test_bottom_sheet_back_and_esc_close_top_open_sheet():
+    """任务 071：popstate 和 Esc 按打开序号关最顶层抽屉，不按 bottomSheets 数组倒序。"""
+    src = Path("app/static/js/app.js").read_text(encoding="utf-8")
+    assert "function topOpenSheet()" in src
+    assert "_openSeq" in src
+
+    esc_bodies = [
+        m.group("body")
+        for m in re.finditer(
+            r'document\.addEventListener\("keydown",\s*function\s*\(evt\)\s*\{\s*if\s*\(evt\.key\s*!==\s*"Escape"\)\s*return;(?P<body>[\s\S]*?)\n\s*\}\);',
+            src,
+        )
+    ]
+    assert any("topOpenSheet()" in b for b in esc_bodies)
+    assert not any(re.search(r"bottomSheets\[[^\]]+\]\.isOpen\(\)", b) for b in esc_bodies)
+
+    pop_m = re.search(
+        r'window\.addEventListener\("popstate",\s*function\s*\(\)\s*\{(?P<body>[\s\S]*?)\n\s*\}\);',
+        src,
+    )
+    assert pop_m is not None
+    pop_body = pop_m.group("body")
+    assert "topOpenSheet()" in pop_body
+    assert pop_body.count("bottomSheets.length - 1") == 1
+    assert not re.search(r"bottomSheets\[[^\]]+\]\.isOpen\(\)", pop_body)

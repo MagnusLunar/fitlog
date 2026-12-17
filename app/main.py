@@ -9,7 +9,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
 from app.config import APP_DIR, get_config, setup_logging
-from app.db import run_migrations
+from app.db import new_session, run_migrations
+from app.services.onboarding import needs_consent
 from app.web import (
     App,
     Depends,
@@ -32,6 +33,7 @@ from app.routers import (
     foods,
     health,
     movements,
+    onboarding,
     plans,
     reports,
     settings,
@@ -49,6 +51,7 @@ from app.security import (
     is_app_mode,
     load_session_secret,
     require_login,
+    require_session,
 )
 from app.templating import render
 from app.timeutil import day_start_hour
@@ -86,6 +89,7 @@ def create_app() -> App:
     app.include_router(auth.router)
 
     # 需要登录
+    app.include_router(onboarding.router, dependencies=[Depends(require_session), Depends(check_origin)])
     protected = [Depends(require_login), Depends(check_origin)]
     for module in (dashboard, diary, foods, weight, training_days, workouts, evaluation, exercise, movements, plans, reports, ai, settings, export, calendar, undo):
         app.include_router(module.router, dependencies=protected)
@@ -111,6 +115,10 @@ def create_app() -> App:
                 else "你要找的页面或记录不存在，可能已被删除。"
             )
             show_nav = is_app_mode() or (bool(request.session.get("uid")) if "session" in request.scope else False)
+            if show_nav:
+                # 未匹配路由的 404 不经过 require_login，同意前也不能加载自动更新脚本。
+                with new_session() as db:
+                    show_nav = not needs_consent(db)
             return render(request, "not_found.html", status_code=404, detail=detail, show_nav=show_nav)
         return await http_exception_handler(request, exc)
 

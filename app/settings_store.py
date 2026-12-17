@@ -173,6 +173,15 @@ class SettingsGroup:
 
 
 @dataclass
+class Onboarding(SettingsGroup):
+    KEY: ClassVar[str] = "onboarding"
+
+    privacy_version: int = 0
+    privacy_at: str = ""
+    guide_done: bool = False
+
+
+@dataclass
 class AuthSettings(SettingsGroup):
     KEY: ClassVar[str] = "auth"
 
@@ -339,14 +348,15 @@ def load(db: Session, cls: type[G]) -> G:
         return cls.default()
 
 
-def save(db: Session, obj: SettingsGroup) -> None:
+def save(db: Session, obj: SettingsGroup, *, commit: bool = True) -> None:
     row = db.get(Setting, obj.KEY)
     payload = obj.model_dump_json()
     if row is None:
         db.add(Setting(key=obj.KEY, value=payload))
     else:
         row.value = payload
-    db.commit()
+    if commit:
+        db.commit()
     if isinstance(obj, DaySettings):
         # 分界小时有进程内缓存（timeutil），保存后立刻清掉
         from app import timeutil

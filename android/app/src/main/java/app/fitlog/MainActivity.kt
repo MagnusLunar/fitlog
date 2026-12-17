@@ -276,6 +276,11 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun exitApp() {
+            runOnUiThread { finishAndRemoveTask() }
+        }
+
+        @JavascriptInterface
         fun showKeyboard() {
             runOnUiThread {
                 if (!::webView.isInitialized || webView.visibility != View.VISIBLE) {

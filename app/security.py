@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app import settings_store
 from app.config import _truthy, get_config
 from app.db import get_db
+from app.services import onboarding
 from app.settings_store import AuthSettings
 
 _hasher = None
@@ -166,7 +167,7 @@ def safe_next(target: str | None) -> str:
     return "/"
 
 
-def require_login(request: Request, db: Session = Depends(get_db)) -> None:
+def require_session(request: Request, db: Session = Depends(get_db)) -> None:
     """路由依赖：未设置密码 → 去 /setup；未登录 → 去 /login。APP 模式直接放行。"""
     if is_app_mode():
         return
@@ -182,6 +183,13 @@ def require_login(request: Request, db: Session = Depends(get_db)) -> None:
             referer = urlparse(request.headers.get("referer") or "")
             target = referer.path or "/"
         raise NotAuthenticated("/login?next=" + quote(safe_next(target), safe="/"))
+
+
+def require_login(request: Request, db: Session = Depends(get_db)) -> None:
+    require_session(request, db)
+    pending = onboarding.pending_page(db)
+    if pending:
+        raise NotAuthenticated(pending)
 
 
 def check_origin(request: Request) -> None:

@@ -1,0 +1,9 @@
+# 依赖镜像：Python 3.12 + requirements.txt 里的依赖，只在本机使用。
+# 有了它，只改代码的重建不用连 Docker Hub；依赖有变化时，主 Dockerfile 的 pip 步骤只补装变化的包。
+# 制作（需要能连 Docker Hub 和 PyPI 镜像）：
+#   docker build -f Dockerfile.deps -t fitlog-deps:local --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple .
+# 然后在 docker-compose.override.yml 里把构建参数 BASE_IMAGE 设为 fitlog-deps:local。
+FROM python:3.12-slim
+ARG PIP_INDEX_URL=https://pypi.org/simple
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -i "${PIP_INDEX_URL}" -r /tmp/requirements.txt && rm /tmp/requirements.txt

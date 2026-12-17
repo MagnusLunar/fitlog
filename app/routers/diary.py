@@ -69,6 +69,7 @@ def _day_context(db: Session, day: date, **extra) -> dict:
     goals = settings_store.load(db, Goals)
     today = today_local()
     prev_week, next_week = dashboard_service.week_nav_dates(day, today)
+    quick_meal_auto = "quick_meal" not in extra
     extra.setdefault("quick_meal", _default_meal())
     view = diary_service.day_view(db, day, goals)
     return {
@@ -88,6 +89,7 @@ def _day_context(db: Session, day: date, **extra) -> dict:
         "is_today": day == today,
         "is_future": day > today,
         "max_grams": MAX_GRAMS,
+        "quick_meal_auto": quick_meal_auto,
         **extra,
     }
 

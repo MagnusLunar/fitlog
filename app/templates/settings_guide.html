@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import back_link, mob_top %}
+{% block body_class %} subpage page-settings-guide{% endblock %}
+{% block title %}功能介绍 · {{ app_name }}{% endblock %}
+{% block mobile_top %}{{ mob_top('功能介绍', back_url='/settings#settings-data', back_label='设置') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    {{ back_link('返回', '/settings#settings-data') }}
+    <h1>功能介绍</h1>
+  </div>
+</div>
+
+<div class="sg-wrap">
+  <p class="sg-intro">按常用模块整理的快速上手说明，点开对应分组即可查看。</p>
+
+  <div class="sg-list">
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">记录饮食</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>底部 ＋ 按钮</b>：随时打开快捷面板，一步直达饮食、运动、体重或喝水记录。</li>
+        <li><b>快速录入</b>：输入「名称 克数」（也支持语音输入），用逗号或换行分隔一次记多条；不配 AI 时只认食物库里已有的名称。</li>
+        <li><b>拍照识图</b>：拍营养成分表可直接预填新建食物；拍饭菜能自动估克数，先称重再把克数写进输入框一起拍会更准（需配置支持识图的 AI）。</li>
+        <li><b>逐条添加</b>：在每餐下搜索食物，点常用份量按钮可快速填克数，支持连续添加；选错了点返回即可取消。</li>
+        <li><b>修改与撤销</b>：每条记录都能改克数、换食物、移动餐次或删除，删错后可立即撤销。 <a class="sg-go" href="/diary">去看看 ›</a></li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">食物库</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>每 100g 与生熟区分</b>：营养值统一按每 100g 记录，支持区分生、熟状态；修改后可选择是否同步更新历史记录。</li>
+        <li><b>收藏与常用份量</b>：点名称旁 ☆ 收藏的食物在搜索时排在最前；设置好常用份量（如 1 个 = 50 g）后，记饮食时可直接点快捷按钮。</li>
+        <li><b>不允许同名</b>：同生熟状态下重名会自动编号；用过的食物只能停用（搜索里不再出现，历史记录不变），没用过的才可删除。</li>
+        <li><b>自制菜谱</b>：录入每种原料的生重和出锅总重，自动算出熟重每 100g 的营养值并存为食物。 <a class="sg-go" href="/foods">去看看 ›</a></li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">饮水与钠</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>快捷喝水</b>：点 ＋ 面板或饮食页的 +300ml 记一次白水；在 ＋ 面板里长按喝水按钮可以修改默认单次水量。</li>
+        <li><b>饮品折算</b>：在食物库勾选「饮品，计入饮水」并设置每 100g 含水毫升数后，吃喝该饮品时会自动折算计入当日饮水总量。</li>
+        <li><b>钠摄入</b>：按当天饮食记录自动合计（只统计填了钠含量的食物），方便对照每日上限控制盐分。 <a class="sg-go" href="/diary">去看看 ›</a></li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">体重与体成分</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>体重与 7 日平均</b>：每天保留一条体重记录（重复记录会覆盖当天），图表同时显示原始体重与 7 日移动平均，看清真实趋势。</li>
+        <li><b>身体围度</b>：支持记录腰围、颈围、臀围、胸围、臂围与腿围，每次只需填量了的部位，自动对比首次变化。</li>
+        <li><b>体成分估算</b>：量过颈围和腰围（女性还需臀围）后，会自动显示体脂率、瘦体重、FFMI、BMI 等指标与走势图。 <a class="sg-go" href="/weight">去看看 ›</a></li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">运动</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>快速添加</b>：选运动类型按时长估算消耗，或直接填入运动手表测得的 kcal。</li>
+        <li><b>记录训练</b>：按动作和组记录力量或有氧训练，自动带入上次各组数据，实时估算训练用时与热量。</li>
+        <li><b>训练日模板</b>：把常练的动作按顺序存成训练日（如胸、背、腿），下次开练可一键导入整套动作。</li>
+        <li><b>动作库</b>：内置常见健身动作并支持自建，按主要/次要肌群和器械分类，收藏动作排在最前。</li>
+        <li><b>训练评估</b>：自动统计力量进步、个人纪录、各肌群每周组数、负荷与恢复风险，帮你及时调整计划。 <a class="sg-go" href="/exercise">去看看 ›</a></li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">目标与计划</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>推荐目标与减重计划</b>：在设置 → 目标里填好当前体重可一键生成推荐；设定目标体重后，填「目标日期」或「每周减重」中的一项，另一项自动换算。 <a class="sg-go" href="/settings#settings-goals">去看看 ›</a></li>
+        <li><b>计划提醒</b>：可设置按次数打卡或饮水目标的日常提醒，只有当前进度落后于计划时才会弹出提醒，避免无效打扰。 <a class="sg-go" href="/plans">去看看 ›</a></li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">回顾与 AI</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>周期回顾</b>：按周（周一至周日）或按月查看饮食、体重、运动与能量平衡的汇总图表。 <a class="sg-go" href="/reports">去看看 ›</a></li>
+        <li><b>AI 总结</b>：生成每日、每周、每月总结及训练评估，只在你主动点击生成时才调用，并保留每次生成的历史版本。 <a class="sg-go" href="/ai">去看看 ›</a></li>
+        <li><b>自带 AI 服务</b>：AI 功能只在你配置了自己的 AI 服务后可用，数据仅发往你填写的服务商，详见 <a class="sg-inline-link" href="/settings#settings-data">设置里的隐私说明</a>。</li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">数据与更新</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>自动备份与恢复</b>：支持手动保存备份并在本机或新设备恢复；APP 版每周自动备份一次到系统下载目录。</li>
+        <li><b>多格式导出</b>：可导出饮食、体重、围度、运动明细 CSV（可用表格软件直接打开），以及完整数据 JSON。</li>
+        <li><b>APP 内更新</b>：在设置 → 通用里点「检查更新」，下载安装新版本前会自动先备份当前数据。 <a class="sg-go" href="/settings#settings-data">去看看 ›</a></li>
+      </ul>
+    </details>
+
+    <details class="sg-card">
+      <summary class="sg-head">
+        <span class="sg-title">计算方法</span>
+        <span class="sg-chev" aria-hidden="true">›</span>
+      </summary>
+      <ul class="sg-points">
+        <li><b>饮食热量与营养</b>：每 100g 数值 × 实际克数 ÷ 100。</li>
+        <li><b>基础代谢（BMR）</b>：默认采用 Mifflin-St Jeor 公式；近 90 天有体脂率记录时，自动改用 Katch-McArdle 公式按瘦体重计算。</li>
+        <li><b>运动热量</b>：MET × 体重(kg) × 时长(小时)，按动作强度、RPE 或跑步机速度分档估算（有手表实测值时可直接填 kcal）。</li>
+        <li><b>每日缺口</b>：估算总消耗 − 当日已吃热量（正数为热量缺口，负数为热量盈余）。</li>
+      </ul>
+    </details>
+  </div>
+</div>
+{% endblock %}

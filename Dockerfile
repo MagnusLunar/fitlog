@@ -1,4 +1,6 @@
-FROM python:3.12-slim
+# 基础镜像可以换成本机预先装好依赖的镜像（见 Dockerfile.deps），重建时就不用连 Docker Hub
+ARG BASE_IMAGE=python:3.12-slim
+FROM ${BASE_IMAGE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

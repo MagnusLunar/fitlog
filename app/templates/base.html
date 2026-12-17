@@ -22,7 +22,7 @@
 <svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d }}"></path></svg>
 {%- endmacro %}
-<body class="{{ 'has-nav' if nav_on else 'no-nav' }} shell-{{ shell_for(path) }}{% block body_class %}{% endblock %}" data-today="{{ current_today().isoformat() }}" data-day-start="{{ day_start_hour() }}"{% if nav_on %} data-llm-ready="{{ '1' if (llm_ready if llm_ready is defined else is_llm_ready()) else '0' }}"{% endif %}>
+<body class="{{ 'has-nav' if nav_on else 'no-nav' }} shell-{{ shell_for(path) }}{% block body_class %}{% endblock %}" data-today="{{ current_today().isoformat() }}" data-day-start="{{ day_start_hour() }}" data-tz-offset="{{ tz_offset_minutes() }}"{% if nav_on %} data-llm-ready="{{ '1' if (llm_ready if llm_ready is defined else is_llm_ready()) else '0' }}"{% endif %}>
   {% if nav_on %}
   {#- 检查更新（任务 062）：有新版本时在「设置」/「更多」上标小红点（只读缓存，不联网） -#}
   {% set upd_dot = update_available() %}
@@ -70,7 +70,7 @@
   {% set dm_key, dm_label = current_default_meal() %}
   {% set qw_ml = quick_water_ml() %}
   <div id="plus-scrim" class="plus-scrim" hidden></div>
-  <div id="plus-sheet" class="plus-sheet" role="dialog" aria-modal="true" aria-label="快速记录" hidden>
+  <div id="plus-sheet" class="plus-sheet" role="dialog" aria-modal="true" aria-label="快速记录" data-meal-labels='{{ meal_labels|tojson }}' hidden>
     <div class="plus-grab" aria-hidden="true"></div>
     <div class="plus-ctx-bar" data-plus-ctx-bar hidden>
       <span class="plus-ctx-tag" data-plus-ctx-label></span>
