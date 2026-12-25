@@ -114,7 +114,7 @@
       <div class="md-sum-m">
         <div class="lab"><i style="background:{{ m_color }}"></i>{{ md_macro_short.get(m.key, m.label) }}</div>
         <div class="bar"><i style="width:{{ m_pct }}%;background:{{ 'var(--warn)' if m_over else m_color }}"></i></div>
-        <div class="val num">{{ m.grams|num(0) }}{% if m.target %}<span>/{{ m.target|num(0) }}</span>{% endif %}<span class="u">g</span></div>
+        <div class="val num">{{ m.grams|num(0) }}{% if m.target %}<wbr><span>/{{ m.target|num(0) }}</span>{% endif %}<span class="u">g</span></div>
       </div>
       {% endfor %}
     </div>

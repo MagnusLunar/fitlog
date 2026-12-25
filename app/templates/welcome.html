@@ -25,7 +25,7 @@
     <label class="guide-field">{{ label }}
       <span>
         <input type="number" name="{{ name }}" min="{{ low }}" max="{{ high }}" placeholder="{{ placeholder }}"
-               {% if name == 'birth_year' %}inputmode="numeric" step="1"{% else %}inputmode="decimal" step="any"{% endif %}
+               {% if name == 'birth_year' %}inputmode="numeric" step="1"{% else %}inputmode="decimal" step="{{ '0.1' if name == 'body_fat_pct' else 'any' }}"{% endif %}
                {% if not optional %}required{% endif %}>
         <b>{{ unit }}</b>
       </span>
@@ -61,6 +61,15 @@
         {{ number('current_weight_kg', '当前体重', 'kg', 20, 400, '例如 65') }}
         {{ number('target_weight_kg', '目标体重（选填）', 'kg', 20, 400, '例如 60', true) }}
         <small>想减重或增重就填，维持可以不填。</small>
+        <details class="guide-metabolism">
+          <summary>基础代谢与体脂率（选填）</summary>
+          {{ number('manual_bmr', '基础代谢', 'kcal/天', 100, 10000, '如 1800', true) }}
+          <small>不含活动和运动消耗。留空自动估算，以后可在个人资料里修改。</small>
+          {{ number('body_fat_pct', '今天的体脂率', '%', 0.1, 99.9, '如 25.5', true) }}
+          <small>默认仅记录。填了基础代谢时优先使用该数值。</small>
+          <label data-guide-link hidden><input type="checkbox" name="link_fat" value="1" role="switch">
+            用手填体脂率估算基础代谢</label>
+        </details>
       </div>
       <div class="guide-step" hidden>
         <h1>日常活动量</h1>
@@ -79,7 +88,7 @@
         {{ number('protein_g', '蛋白质', 'g', 0, 1000) }}
         {{ number('fat_g', '脂肪', 'g', 0, 1000) }}
         {{ number('carbs_g', '碳水', 'g', 0, 2000) }}
-        <small>按 Mifflin 公式 × 活动系数估算。<span id="guide-note"></span></small>
+        <small>按基础代谢 × 活动系数估算。<span id="guide-note"></span></small>
       </div>
     </div>
     <p class="welcome-error" role="alert" hidden></p>

@@ -28,8 +28,8 @@
   <div class="stat">
     <div class="stat-label">基础代谢{{ info_pop('bal-bmr-tip', '基础代谢说明') }}</div>
     <div class="stat-value">{{ current.bmr|num(0) or '—' }} <small>kcal/天</small></div>
-    <div class="stat-foot muted">{{ '按瘦体重估算' if current.body_fat_pct else '按身高体重年龄估算' }}</div>
-    <small id="bal-bmr-tip" class="muted info-tip-panel stat-tip" data-info-panel data-info-hidden hidden>基础代谢（英文 BMR）是安静躺着一天消耗的热量。{% if current.body_fat_pct %}这里用 Katch-McArdle 公式，按体重和体脂率估算瘦体重后算出。{% else %}这里用 Mifflin-St Jeor 公式，由性别、年龄、身高、体重算出。{% endif %}</small>
+    <div class="stat-foot muted">{{ current.bmr_source if current.custom_bmr else ('按瘦体重估算' if current.body_fat_pct else '按身高体重年龄估算') }}</div>
+    <small id="bal-bmr-tip" class="muted info-tip-panel stat-tip" data-info-panel data-info-hidden hidden>基础代谢（英文 BMR）是安静躺着一天消耗的热量。{% if current.custom_bmr and not current.body_fat_pct %}采用你在个人资料中填写的数值。{% elif current.body_fat_pct %}这里用 Katch-McArdle 公式，按体重和体脂率估算瘦体重后算出。{% else %}这里用 Mifflin-St Jeor 公式，由性别、年龄、身高、体重算出。{% endif %}</small>
   </div>
   <div class="stat">
     <div class="stat-label">公式估算的日常消耗</div>
@@ -56,7 +56,7 @@
   <h2>两个总消耗怎么看{{ info_btn('bal-explain-tip', '两个总消耗怎么看') }}</h2>
   <div id="bal-explain-tip" class="info-tip-panel mob-collapsible">
   <ul class="plain-list">
-    <li><strong>公式估算</strong> = 基础代谢 × 活动系数 + 当日运动消耗。基础代谢来自性别、年龄、身高、体重；活动系数和运动消耗都是人群平均值，可能和你的实际情况有出入。</li>
+    <li><strong>公式估算</strong> = 基础代谢 × 活动系数 + 当日运动消耗。基础代谢取自手动填写或公式估算。活动系数和运动消耗都是人群平均值，可能和你的实际情况有出入。</li>
     <li>
       <strong>实测反推</strong> = 平均每日摄入 − 体重变化速度 × 7700 kcal/kg，用你自己的记录倒推，饮食和体重记得越全越准。
       {% if adaptive.tdee is not none %}

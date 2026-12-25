@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import settings_store
-from app.models import Exercise, MealEntry, Weight, WorkoutEntry
+from app.models import BmrSetting, BodyFat, Exercise, MealEntry, Weight, WorkoutEntry
 from app.settings_store import Onboarding, Profile
 from app.timeutil import now_local
 
@@ -29,7 +29,7 @@ def is_existing_user(db: Session) -> bool:
     if settings_store.load(db, Profile).complete:
         return True
     return any(db.scalar(select(select(model).exists()))
-               for model in (MealEntry, Weight, Exercise, WorkoutEntry))
+               for model in (MealEntry, Weight, Exercise, WorkoutEntry, BodyFat, BmrSetting))
 
 
 def accept(db: Session) -> None:

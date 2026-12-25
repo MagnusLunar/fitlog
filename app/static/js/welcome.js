@@ -36,12 +36,19 @@
   }
 
   back.addEventListener("click", () => showStep(step - 1));
-  form.addEventListener("input", () => { error.hidden = true; });
+  form.addEventListener("input", () => {
+    error.hidden = true;
+    const link = form.querySelector("[data-guide-link]");
+    link.hidden = !form.elements.body_fat_pct.value || !!form.elements.manual_bmr.value;
+    form.elements.link_fat.disabled = link.hidden;
+  });
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     if (next.disabled) return;
     const invalid = steps[step].querySelector("input:invalid");
     if (invalid) {
+      const section = invalid.closest("details");
+      if (section) section.open = true;
       invalid.focus();
       if (invalid.type === "radio") showError(step === 0 ? "请选择性别" : "请选择日常活动量");
       else {

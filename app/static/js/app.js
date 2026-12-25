@@ -5218,3 +5218,13 @@
   syncWorkoutDraftUI();
   document.addEventListener("htmx:afterSettle", syncWorkoutDraftUI);
 })();
+
+// 基础代谢切换兼容原生选择框和移动端选择面板。隐藏数值不参与校验和提交。
+document.addEventListener("change", function (event) {
+  const select = event.target;
+  if (!select.matches('#settings-profile select[name="bmr_formula"]')) return;
+  const manual = select.form.querySelector("[data-manual-bmr]");
+  manual.hidden = select.value !== "manual";
+  manual.querySelector("input").disabled = manual.hidden;
+  select.form.querySelector("[data-auto-bmr]").hidden = select.value !== "auto";
+});

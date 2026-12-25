@@ -1,0 +1,39 @@
+{% set last = manual_fat.latest %}
+{% set existing = selected_cell.fat_pct if selected_cell else none %}
+<section class="fat-log">
+  {% if last %}
+  <div class="fat-summary">
+    <strong>手动体脂率 {{ '%.1f'|format(last.pct) }}%</strong>
+    <small class="muted">{{ last.local_date|md }}{% if manual_fat.chart %} · 较首次 {{ '%+.1f'|format(manual_fat.change) }} 个百分点{% endif %}</small>
+  </div>
+  {% if manual_fat.weight_day %}
+  <small class="muted">按 {{ manual_fat.weight_day|md }} 体重计算 · 瘦体重 {{ manual_fat.lean|num }} kg · 脂肪 {{ manual_fat.fat|num }} kg</small>
+  {% endif %}
+  {% if manual_fat.chart %}
+  <div class="chart-box"><canvas data-chart="manual-fat-data" role="img" aria-label="手动体脂率趋势"></canvas></div>
+  <script type="application/json" id="manual-fat-data">{{ manual_fat.chart|tojson }}</script>
+  {% endif %}
+  {% endif %}
+  <details id="fat-record" {% if existing or fat_error %}open{% endif %}>
+    <summary>{{ '修改体脂率' if existing else '＋ 记录体脂率' }}</summary>
+    <form hx-post="/weight/body-fat" hx-target="#weight-body" hx-swap="outerHTML">
+      <input type="hidden" name="range" value="{{ range_key }}">
+      <input type="hidden" name="day" value="{{ form_date }}">
+      <label>日期<input type="date" name="date" value="{{ form_date }}" max="{{ today.isoformat() }}" required data-short-date></label>
+      <label>体脂率（%）<input type="number" name="body_fat_pct" value="{{ existing or '' }}" min="0.1" max="99.9"
+             step="0.1" inputmode="decimal" placeholder="如 25.5" required></label>
+      <button type="submit">保存</button>
+    </form>
+    <small class="muted">同日再次保存会覆盖手填值。在月历中选日期可修改或删除。</small>
+  </details>
+  {% if fat_error %}<p class="notice error" role="alert">{{ fat_error }}</p>{% endif %}
+  {% if fat_notice %}<small role="status">{{ fat_notice }}</small>{% endif %}
+  {% if last %}
+  <small class="muted">
+    {% if bmr_setting and bmr_setting.link_fat and not bmr_setting.manual_kcal and bmr_setting.formula == 'auto' %}
+      已开启联动，采用近 90 天最新手填值，补录不改过去的消耗。
+    {% else %}当前仅记录。{% endif %}
+    <a href="/settings#settings-profile" data-sheet-nav>基础代谢设置</a>
+  </small>
+  {% endif %}
+</section>

@@ -159,6 +159,7 @@ def recommend_goals(
     protein_per_kg: float = 1.8,
     fat_per_kg: float = 0.8,
     body_fat_pct: float | None = None,
+    manual_bmr: float | None = None,
 ) -> GoalRecommendation:
     """按体重推荐每日目标。规则：
 
@@ -175,7 +176,7 @@ def recommend_goals(
     protein = round(weight_kg * protein_per_kg)
     fat = round(weight_kg * fat_per_kg)
 
-    bmr = bmr_for(sex, weight_kg, height_cm, age, body_fat_pct)
+    bmr = manual_bmr if manual_bmr is not None else bmr_for(sex, weight_kg, height_cm, age, body_fat_pct)
     if bmr is None:
         return GoalRecommendation(
             protein_g=protein,

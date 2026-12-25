@@ -98,6 +98,8 @@ def _day_row(d: DaySummary) -> dict:
         "tdee_kcal_est": _r(d.tdee),
         "balance_kcal": _r(d.balance),
     }
+    if d.custom_bmr:
+        row["bmr_source"] = d.bmr_source
     if d.in_progress:
         row["in_progress"] = True
     return row
@@ -540,7 +542,7 @@ def build_period_input(db: Session, kind: str, start: date, end: date) -> dict:
     girths = review_service.girth_changes(db, start, min(end, today))
     if girths:
         data["measurements"] = [_body_change_row(c, 1) for c in girths]
-    history = basis.body_points if basis.profile.bmr_formula == "auto" else body_comp.points(db, basis.profile)
+    history = basis.metabolism.points if basis.profile.bmr_formula == "auto" else body_comp.points(db, basis.profile)
     points = [p for p in history if start <= p.day <= min(end, today)]
     if points:
         data["body_composition"] = {
@@ -552,6 +554,13 @@ def build_period_input(db: Session, kind: str, start: date, end: date) -> dict:
                 for p in ([points[0], points[-1]] if len(points) > 1 else points)
             ],
         }
+    manual = body_comp.manual_points(db, start, min(end, today))
+    if manual:
+        notes.append("manual_body_fat 是手填体脂率，请与围度估算分开看，不跨来源比较或推断体型。")
+        data["manual_body_fat"] = [
+            {"date": p.local_date.isoformat(), "body_fat_pct": p.pct}
+            for p in ([manual[0], manual[-1]] if len(manual) > 1 else manual)
+        ]
     plan = _plan_block(db, basis, min(end, today))
     if plan:
         data["weight_loss_plan"] = plan

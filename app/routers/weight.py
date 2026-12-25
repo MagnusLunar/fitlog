@@ -15,7 +15,7 @@ from app.core import undo as undo_store
 from app.db import get_db
 from app.models import Measurement, Weight
 from app.forms import FormError, form_data, parse_float, text_field
-from app.services import body_comp
+from app.services import body_comp, metabolism
 from app.services import dashboard as dash
 from app.services import goal_plan as goal_plan_service
 from app.services import measurement as measurement_service
@@ -57,6 +57,7 @@ class DayCell:
 
     weight: Weight | None = None
     delta: float | None = None
+    fat_pct: float | None = None
     girths: dict[str, float] = field(default_factory=dict)
 
 
@@ -127,6 +128,9 @@ def _context(db: Session, range_key: str, month_raw: str = "", day_raw: str = ""
         selected = None
     nav = month_nav(parse_month(month_raw) or selected or today, today)
     cells = _cells(db)
+    fat_rows = body_comp.manual_points(db, end=today)
+    for row in fat_rows:
+        cells.setdefault(row.local_date, DayCell()).fat_pct = row.pct
     if selected is None or not (nav.start <= selected <= nav.end):
         in_month = [d for d in cells if nav.start <= d <= nav.end]
         selected = today if nav.start <= today <= nav.end else (max(in_month) if in_month else None)
@@ -152,6 +156,8 @@ def _context(db: Session, range_key: str, month_raw: str = "", day_raw: str = ""
         "source_labels": SOURCE_LABELS,
         "min_kg": MIN_KG, "max_kg": MAX_KG,
         "form_date": form_day, "form_weight": "",
+        "manual_fat": body_comp.manual_overview(fat_rows, {d: c.weight.weight_kg for d, c in cells.items() if c.weight}),
+        "bmr_setting": metabolism.current(db, today) if fat_rows else None,
         "body_comp": body_comp.overview(db, settings_store.load(db, Profile)),
         "measure_kinds": measurement_service.KINDS,
         "kind_labels": measurement_service.KIND_LABELS,
@@ -236,6 +242,23 @@ def weight_delete(request: Request, form: FormData = Depends(form_data), db: Ses
         token,
     )
     return resp
+
+
+@router.post("/weight/body-fat")
+def body_fat_save(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    day = parse_date(text_field(form, "date"))
+    delete = text_field(form, "action") == "delete"
+    try:
+        if day is None:
+            raise FormError("请选择日期")
+        pct = None if delete else metabolism.parse_fat(text_field(form, "body_fat_pct"))
+        metabolism.record_fat(db, today_local(), day, pct)
+        db.commit()
+    except FormError as exc:
+        db.rollback()
+        return render(request, "partials/weight_body.html", **_posted(db, form, fat_error=str(exc)))
+    message = "已删除手动体脂记录" if delete else f"已记录 {md_text(day)} 体脂率 {pct:.1f}%"
+    return render(request, "partials/weight_body.html", **_posted(db, form, day, fat_notice=message))
 
 
 @router.post("/measurements")

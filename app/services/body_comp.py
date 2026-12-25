@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from datetime import date
 from operator import attrgetter
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import body
+from app.models import BodyFat
 from app.services import measurement, weight
 from app.settings_store import Profile
 
@@ -102,10 +104,32 @@ def body_fat_on(history: list[Point], day: date) -> float | None:
     return point.body_fat_pct if point else None
 
 
-def bmr_point(db: Session, profile: Profile, day: date) -> Point | None:
-    if profile.bmr_formula == "auto":
-        return recent_point(points(db, profile), day)
-    return None
+def manual_points(db: Session, start: date | None = None, end: date | None = None) -> list[BodyFat]:
+    query = select(BodyFat).order_by(BodyFat.local_date)
+    if start:
+        query = query.where(BodyFat.local_date >= start)
+    if end:
+        query = query.where(BodyFat.local_date <= end)
+    return list(db.scalars(query))
+
+
+def manual_overview(rows: list[BodyFat], weights: dict[date, float]) -> dict:
+    if not rows:
+        return {}
+    last = rows[-1]
+    result = {"latest": last}
+    wd = _nearest(sorted(weights), last.local_date, 3)
+    if wd:
+        result.update(weight_day=wd, lean=body.lean_mass(weights[wd], last.pct),
+                      fat=body.fat_mass(weights[wd], last.pct))
+    if len(rows) > 1:
+        result["change"] = last.pct - rows[0].pct
+        result["chart"] = {
+            "labels": [r.local_date.isoformat() for r in rows], "unit": "%", "compact": True,
+            "series": [{"label": "手动体脂率", "type": "line", "slot": 7, "points": True,
+                        "data": [r.pct for r in rows]}],
+        }
+    return result
 
 
 def overview(db: Session, profile: Profile) -> dict:

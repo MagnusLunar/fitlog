@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import __version__, settings_store
-from app.models import AIReport, Exercise, Food, MealEntry, Measurement, Recipe, WaterLog, Weight
+from app.models import AIReport, BmrSetting, BodyFat, Exercise, Food, MealEntry, Measurement, Recipe, WaterLog, Weight
 from app.services.measurement import KIND_LABELS as MEASUREMENT_LABELS
 from app.services.diary import MEAL_LABELS
 from app.services import foods as food_service
@@ -176,4 +176,15 @@ def full_json(db: Session) -> str:
             "input": json.loads(r.input_json or "{}"),
         } for r in db.scalars(select(AIReport).order_by(AIReport.id))],
     }
+    fat = [{"date": _iso(r.local_date), "pct": r.pct}
+           for r in db.scalars(select(BodyFat).order_by(BodyFat.local_date))]
+    if fat:
+        data["body_fat"] = fat
+    settings = [{
+        "start": _iso(r.start), "previous_formula": r.previous_formula, "formula": r.formula,
+        "manual_kcal": r.manual_kcal, "link_fat": r.link_fat,
+        "fat_day": _iso(r.fat_day), "fat_pct": r.fat_pct,
+    } for r in db.scalars(select(BmrSetting).order_by(BmrSetting.start))]
+    if settings:
+        data["bmr_settings"] = settings
     return json.dumps(data, ensure_ascii=False, indent=2, default=_json_default)

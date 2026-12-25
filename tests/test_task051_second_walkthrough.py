@@ -130,7 +130,7 @@ def test_eval_strength_progress_expand_over_8(client, monkeypatch):
 # ---------- 3. 设置页字段不变 ----------
 
 SETTINGS_FIELD_NAMES = {
-    "activity", "adjust_strength", "api_key", "base_url", "birth_year", "bmr_formula", "carbs_g", "clear_api_key",
+    "activity", "adjust_strength", "api_key", "base_url", "birth_year", "bmr_formula", "manual_bmr", "link_fat", "carbs_g", "clear_api_key",
     "current_password", "current_weight_kg", "fat_g", "height_cm", "kcal", "model",
     "new_password", "new_password2", "pace_mode", "protein_g", "protein_per_kg",
     "rep_seconds", "rest_compound", "rest_major", "rest_other", "sex", "show_set_details", "sodium_mg",

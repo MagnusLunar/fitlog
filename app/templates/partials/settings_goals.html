@@ -10,7 +10,7 @@
           <span class="fm-lbl-row">当前体重（kg）{% if current_weight_label %}{{ info_btn('st-curw-tip', '当前体重说明') }}{% endif %}</span>
           <input type="number" name="current_weight_kg" inputmode="decimal" step="0.1" min="20" max="400"
                  value="{{ current_weight_kg or '' }}" placeholder="如 75"
-                 hx-post="/settings/goals/plan" hx-trigger="change" hx-target="#goal-plan" hx-swap="outerHTML" hx-include="closest form">
+                 hx-post="/settings/goals/plan" hx-trigger="change, metabolismUpdated from:body" hx-target="#goal-plan" hx-swap="outerHTML" hx-include="closest form">
           {% if current_weight_label %}<small id="st-curw-tip" class="info-tip-panel mob-collapsible">默认取{{ current_weight_label }}，可以改</small>{% endif %}
         </label>
         <label>

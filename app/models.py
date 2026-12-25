@@ -22,6 +22,29 @@ def _loads(text: str | None, default):
         return default
 
 
+class BodyFat(Base):
+    """手动记录的体脂率，与由围度推算的体成分独立。"""
+
+    __tablename__ = "body_fat"
+
+    local_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    pct: Mapped[float] = mapped_column(Float)
+
+
+class BmrSetting(Base):
+    """从当天开始使用的设置。冻结联动时采用的体脂值，补录或删除时不回算过去。"""
+
+    __tablename__ = "bmr_settings"
+
+    start: Mapped[date] = mapped_column(Date, primary_key=True)
+    previous_formula: Mapped[str] = mapped_column(String(16))
+    formula: Mapped[str] = mapped_column(String(16))
+    manual_kcal: Mapped[Optional[float]] = mapped_column(Float)
+    link_fat: Mapped[bool] = mapped_column(Boolean)
+    fat_day: Mapped[Optional[date]] = mapped_column(Date)
+    fat_pct: Mapped[Optional[float]] = mapped_column(Float)
+
+
 class Setting(Base):
     """键值配置。value 是一组配置的 JSON（见 settings_store.py）。"""
 

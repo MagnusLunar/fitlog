@@ -80,7 +80,7 @@ def _balance_card(day, progress, goals: Goals, basis, is_today: bool) -> dict:  
     tip = "估算总消耗 − 已吃"
     if not day.tdee:
         return {"title": "缺口", "word": "缺口", "tip": tip, "value": None,
-                "foot": f"需要{'、'.join(basis.missing)}才能估算", "sub": ""}
+                "foot": f"需要{'、'.join(basis.missing)}才能估算" if basis.missing else "当天资料不足", "sub": ""}
     eaten = progress.kcal or 0.0
     gap = day.tdee - eaten
     word = "盈余" if gap < 0 else "缺口"

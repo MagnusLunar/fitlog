@@ -200,6 +200,7 @@
         <span class="cell-main">{{ c.weight.weight_kg|num }} <small>kg</small></span>
         <span class="cell-line">{% if c.delta is none %}第一次称重{% else %}较上次 {{ delta(c.delta) }}{% endif %}</span>
         {% endif %}
+        {% if c and c.fat_pct %}<span class="cell-sub fat-cell">{{ c.fat_pct|num }}%</span>{% endif %}
         {% if c and c.girths %}<span class="cell-sub">围度 {{ c.girths|length }} 项</span>{% endif %}
       </a>
       {% endif %}
@@ -211,8 +212,19 @@
     <section class="day-detail">
       <header class="exercise-day-head">
         <strong>{{ selected.month }} 月 {{ selected.day }} 日 <small class="muted">{{ selected|weekday }}{% if selected == today %} · 今天{% endif %}</small></strong>
-        {% if not c %}<span class="muted">这天没有记录，可以在上面的「体重」或下面的「围度」里填写</span>{% endif %}
+        {% if not c %}<span class="muted">这天没有记录，可以填写体重、体脂率或围度</span>{% endif %}
       </header>
+      {% if c and c.fat_pct %}
+      <div class="day-line">
+        <span>手动体脂率 <strong>{{ c.fat_pct|num }}%</strong></span>
+        <span class="day-line-acts">
+          <a href="#fat-record">修改</a>
+          <button type="button" class="link-button danger-text" hx-confirm="删除这天手动记录的体脂率？"
+                  hx-post="/weight/body-fat" hx-vals='{{ {"date": selected.isoformat(), "range": range_key, "action": "delete"}|tojson }}'
+                  hx-target="#weight-body" hx-swap="outerHTML">删除</button>
+        </span>
+      </div>
+      {% endif %}
       {% if c and c.weight %}
       <div class="day-line" data-weight-line>
         <span class="day-line-view">体重 <strong>{{ c.weight.weight_kg|num(2) }}</strong> kg
@@ -252,7 +264,7 @@
       {% endif %}
     </section>
     {% endif %}
-    <p id="weight-month-tip" class="muted chart-note info-tip-panel mob-collapsible" data-info-panel>点某一天查看或删除当天的记录；选中的日期会填进体重和围度表单。</p>
+    <p id="weight-month-tip" class="muted chart-note info-tip-panel mob-collapsible" data-info-panel>点某一天查看或删除当天的记录；选中的日期会填进体重、体脂率和围度表单。</p>
   </article>
 
   {% set bc = body_comp %}
@@ -260,8 +272,10 @@
   <article class="card w-bodycomp chart-card viz-root">
     <div class="b-head">
       <h2><span class="b-ic" aria-hidden="true">🧬</span>体成分{{ info_btn('weight-body-tip', '体成分说明') }}</h2>
-      <small class="muted">{% if p %}{{ p.day|md }} · {% endif %}海军公式</small>
+      {% if not manual_fat %}<small class="muted">{% if p %}{{ p.day|md }} · {% endif %}海军公式</small>{% endif %}
     </div>
+    {% include "partials/manual_fat.html" %}
+    {% if manual_fat %}<strong>围度估算</strong> <small class="muted">{% if p %}{{ p.day|md }} · {% endif %}海军公式</small>{% endif %}
     {% if p %}
     <div class="measure-minis">
       {% for key, label, unit in [('body_fat_pct', '体脂率', '%'), ('lean_kg', '瘦体重', 'kg'), ('normalized_ffmi', '标准化 FFMI', '')] %}
@@ -362,7 +376,7 @@
           <tr{% if loop.index > 5 %} class="w-m-extra"{% endif %}>
             <td class="w-m-date-col"><span class="w-desk-only">{{ day.isoformat() }} <small class="muted">{{ day|weekday }}</small></span><span class="w-mob-only">{{ day|md }}</span></td>
             {% for key, label in measure_kinds %}
-            <td class="num">{% if key in values %}{{ values[key]|num }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td class="num">{% if key in values %}<span class="w-mob-only">{{ label }} </span>{{ values[key]|num }}{% else %}<span class="muted">—</span>{% endif %}</td>
             {% endfor %}
             <td class="num w-m-del-col">
               <button type="button" class="link-button danger-text w-m-del-btn" aria-label="删除 {{ day.isoformat() }} 围度记录"

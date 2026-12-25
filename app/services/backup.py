@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 
 from app.config import BASE_DIR, get_config
 from app.db import get_engine, new_session, run_migrations
-from app.models import Exercise, Food, MealEntry, Weight
+from app.models import BmrSetting, BodyFat, Exercise, Food, MealEntry, Weight
 from app.timeutil import get_tz, md_text, now_local, parse_iso_datetime, reset_day_start_cache
 
 log = logging.getLogger(__name__)
@@ -135,7 +135,7 @@ AUTO_BACKUP_KEEP = 4  # 手机上最多留 4 份自动备份（由安卓壳删�
 
 def has_any_data(db) -> bool:
     """库里有没有用户记录：从没备份过的新装 APP 没有数据时不必自动备份。"""
-    for model in (MealEntry, Weight, Exercise):
+    for model in (MealEntry, Weight, Exercise, BodyFat, BmrSetting):
         if db.scalar(select(func.count()).select_from(model)):
             return True
     return False

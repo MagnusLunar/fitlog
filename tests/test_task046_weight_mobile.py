@@ -33,8 +33,9 @@ def test_weight_page_mobile_structure_and_goal_numbers(client):
         assert "page-weight" in html
         assert 'class="mx-top w-mob-top"' in html
         assert 'href="#measurements"' in html
-        # 两个表单日期框均启用通用短日期控件
-        assert html.count("data-short-date") == 2
+        # 体重、手动体脂和围度三个表单都启用通用短日期控件
+        assert html.count("data-short-date") == 3
+        assert 'hx-post="/weight/body-fat"' in html
         # 4 处 ⓘ 触发器与对应说明正文都在
         for tip_id in ("weight-record-tip", "weight-chart-tip", "weight-month-tip", "weight-measure-tip"):
             assert f'data-info-toggle="{tip_id}"' in html
@@ -106,6 +107,8 @@ def test_measurements_history_collapse_over_and_within_five(client):
         for d in days:
             assert d.isoformat() in html_7
             assert f">{md_text(d)}<" in html_7
+        # 窄屏会把各项折行，每个数值要自带部位标签，不依赖上方表头。
+        assert '<span class="w-mob-only">腰围 </span>89.5' in html_7
         # 手机简称表头和删除按钮 ✕ 都在
         for short in ("胸围", "腰围", "臀围", "上臂", "大腿", "小腿"):
             assert f'<span class="w-mob-only">{short}</span>' in html_7

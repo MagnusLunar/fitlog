@@ -35,16 +35,32 @@
       <small id="st-activity-tip" class="info-tip-panel mob-collapsible">训练消耗会单独记录并另外相加，所以这里请按<strong>不含训练</strong>的日常活动来选，避免重复计算。</small>
     </label>
     <label>
-      基础代谢公式
-      <select name="bmr_formula" data-sheet-select data-sheet-title="选择基础代谢公式">
-        <option value="auto" {% if profile.bmr_formula == 'auto' %}selected{% endif %}>自动（优先按瘦体重）</option>
-        <option value="mifflin" {% if profile.bmr_formula == 'mifflin' %}selected{% endif %}>始终用 Mifflin-St Jeor</option>
+      基础代谢计算方式
+      <select name="bmr_formula" data-sheet-select data-sheet-title="选择基础代谢计算方式">
+        <option value="auto" {% if bmr_mode == 'auto' %}selected{% endif %}>自动（优先按瘦体重）</option>
+        <option value="mifflin" {% if bmr_mode == 'mifflin' %}selected{% endif %}>始终用 Mifflin-St Jeor</option>
+        <option value="manual" {% if bmr_mode == 'manual' %}selected{% endif %}>手动填写</option>
       </select>
-      <small>自动模式下，近 90 天有体脂率时按瘦体重（Katch-McArdle）估算，否则用 Mifflin-St Jeor。
-        {% if bmr_point %}当前用 Katch-McArdle，采用 {{ bmr_point.day|md }} 的体脂率 {{ bmr_point.body_fat_pct|num }}%。
-        {% elif can_mifflin %}当前用 Mifflin-St Jeor。{% else %}资料或称重记录不足，暂时无法估算。{% endif %}
-      </small>
     </label>
+    <label data-manual-bmr {% if bmr_mode != 'manual' %}hidden{% endif %}>
+      基础代谢（kcal/天）
+      <input type="number" name="manual_bmr" min="100" max="10000" step="any" inputmode="decimal"
+             value="{{ manual_bmr or '' }}" placeholder="如 1800" required {% if bmr_mode != 'manual' %}disabled{% endif %}>
+      <small>请填基础代谢，不含活动和运动消耗。保存后从今天生效，直到你修改或切回公式。已设的摄入目标不变。</small>
+    </label>
+    <div data-auto-bmr {% if bmr_mode != 'auto' %}hidden{% endif %}>
+      {% if last_fat %}
+      <label><input type="checkbox" role="switch" name="link_fat" value="1" {% if link_fat %}checked{% endif %}>
+        使用手动记录的体脂率估算基础代谢</label>
+      <small>最近手填 {{ last_fat.local_date|md }} · {{ last_fat.pct|num }}%。开启后从今天起优先使用，超过 90 天自动回退。</small>
+      {% endif %}
+      <small>自动模式下，近 90 天有可用体脂率时按瘦体重估算，否则用 Mifflin-St Jeor。</small>
+    </div>
+    <p class="muted"><small>
+      {% if bmr_inputs.manual is not none %}当前手动填写 {{ bmr_inputs.manual|num }} kcal/天。
+      {% elif bmr_inputs.pct is not none %}当前用 {{ bmr_inputs.label }}，采用 {{ bmr_inputs.fat_day|md }} 的{{ '手动' if bmr_inputs.linked else '围度估算' }}体脂率 {{ bmr_inputs.pct|num }}%。{% if not has_weight %}还需记录体重。{% endif %}
+      {% elif can_mifflin %}当前用 Mifflin-St Jeor。{% else %}资料或称重记录不足，暂时无法估算。{% endif %}
+    </small></p>
     <button type="submit">保存个人资料</button>
   </form>
 </article>

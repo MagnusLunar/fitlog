@@ -162,6 +162,23 @@ def test_backup_download_returns_valid_sqlite_and_cleans_tmp(client, restore_db_
         conn.close()
 
 
+def test_manual_metabolism_backup_round_trip(client, restore_db_after):
+    from app.timeutil import today_local
+
+    day = today_local().isoformat()
+    client.post("/weight/body-fat", data={"date": day, "body_fat_pct": "30.2"})
+    client.post("/settings/profile", data={"bmr_formula": "auto", "link_fat": "1"})
+    baseline = client.get("/settings/backup").content
+    client.post("/weight/body-fat", data={"date": day, "action": "delete"})
+    client.post("/settings/profile", data={"bmr_formula": "manual", "manual_bmr": "1800"})
+    response = client.post("/settings/restore", files={"file": ("health.db", baseline, "application/octet-stream")})
+    assert response.status_code == 303 and "data_notice" in response.headers["location"]
+    data = client.get("/export/all.json").json()
+    assert data["body_fat"] == [{"date": day, "pct": 30.2}]
+    assert data["bmr_settings"][-1]["link_fat"] and data["bmr_settings"][-1]["fat_pct"] == 30.2
+    assert data["bmr_settings"][-1]["manual_kcal"] is None
+
+
 def test_restore_replaces_data_and_keeps_max_5_safety_backups(client, restore_db_after):
     _add_food_and_meal("恢复前基线牛肉")
     baseline = client.get("/settings/backup").content

@@ -16,14 +16,12 @@ from app.core.energy import (
     GoalProjection,
     LossPlan,
     activity_factor,
-    bmr_for,
     date_for_weekly_rate,
     loss_plan,
     project_goal_date,
     weight_trend_today,
 )
 from app.services import summary as summary_service
-from app.services import body_comp
 from app.services import weight as weight_service
 from app.settings_store import Goals
 from app.timeutil import today_local
@@ -82,6 +80,7 @@ class Maintenance:
     avg_exercise_kcal: float | None   # 公式估算里加上的近期平均每日运动消耗
     window_days: int
     body_fat_pct: float | None = None
+    bmr_source: str = ""
 
 
 def maintenance(db: Session, current_kg: float, today: date | None = None) -> Maintenance:
@@ -101,14 +100,13 @@ def maintenance(db: Session, current_kg: float, today: date | None = None) -> Ma
 
     profile = basis.profile
     formula = avg_ex = None
-    pct = body_comp.body_fat_on(basis.body_points, today)
-    age = today.year - profile.birth_year if profile.birth_year else None
-    bmr = bmr_for(profile.sex, current_kg, profile.height_cm, age, pct)
+    inputs = basis.metabolism.on(today)
+    bmr = inputs.calculate(profile, current_kg, today)
     if bmr is not None:
         days = summary_service.daily_summaries(db, start, end, basis)
         avg_ex = sum(d.exercise_for_balance for d in days) / len(days) if days else 0.0
         formula = bmr * activity_factor(profile.activity) + avg_ex
-    return Maintenance(adaptive_kcal, reason, formula, bmr, avg_ex, ADAPTIVE_WINDOW_DAYS, pct)
+    return Maintenance(adaptive_kcal, reason, formula, bmr, avg_ex, ADAPTIVE_WINDOW_DAYS, inputs.pct, inputs.label)
 
 
 def build_plan(db: Session, goals: Goals, current_kg: float | None, *,

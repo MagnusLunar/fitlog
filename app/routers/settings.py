@@ -24,7 +24,7 @@ from app.llm import client as llm_client
 from app.llm import tasks as llm_tasks
 from app.security import MIN_PASSWORD_LENGTH, hash_password, is_app_mode, log_in, mask_secret, verify_password
 from app.services import backup as backup_service
-from app.services import body_comp
+from app.services import metabolism
 from app.services import goal_plan as goal_plan_service
 from app.services import update_check
 from app.services import weight as weight_service
@@ -58,10 +58,19 @@ def _llm_ctx(db: Session, **extra) -> dict:
 
 def _profile_ctx(db: Session, **extra) -> dict:
     profile = settings_store.load(db, Profile)
+    today = today_local()
+    inputs = metabolism.history(db, profile).on(today)
+    active = metabolism.current(db, today)
+    has_weight = weight_service.latest(db) is not None
     return {
         "profile": profile,
-        "bmr_point": body_comp.bmr_point(db, profile, today_local()),
-        "can_mifflin": profile.complete and weight_service.latest(db) is not None,
+        "bmr_inputs": inputs,
+        "bmr_mode": "manual" if inputs.manual is not None else profile.bmr_formula,
+        "manual_bmr": inputs.manual,
+        "last_fat": metabolism.latest_fat(db, today),
+        "link_fat": active and active.link_fat,
+        "can_mifflin": profile.complete and has_weight,
+        "has_weight": has_weight,
         "sex_labels": SEX_LABELS,
         "activity_options": [(k, ACTIVITY_LABELS[k], ACTIVITY_FACTORS[k]) for k in ACTIVITY_LABELS],
         "this_year": today_local().year,
@@ -292,28 +301,56 @@ def test_llm_vision(
 @router.post("/profile")
 def save_profile(
     request: Request,
-    sex: str = Form(""),
-    birth_year: str = Form(""),
-    height_cm: str = Form(""),
-    activity: str = Form("sedentary"),
-    bmr_formula: str = Form("auto"),
+    sex: str | None = Form(None),
+    birth_year: str | None = Form(None),
+    height_cm: str | None = Form(None),
+    activity: str | None = Form(None),
+    bmr_formula: str = Form(""),
+    manual_bmr: str = Form(""),
+    link_fat: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    today = today_local()
+    saved = settings_store.load(db, Profile)
+    # 请求只提交代谢选项时保留其它资料。表单显式留空仍然可以清空。
+    if sex is None:
+        sex = saved.sex or ""
+    if birth_year is None:
+        birth_year = str(saved.birth_year or "")
+    if height_cm is None:
+        height_cm = str(saved.height_cm or "")
+    if activity is None:
+        activity = saved.activity
+    previous = saved.bmr_formula
+    active = metabolism.current(db, today)
+    if not bmr_formula:
+        bmr_formula = previous
+        if active:
+            link_fat = "1" if active.link_fat else ""
+            if active.manual_kcal is not None:
+                bmr_formula, manual_bmr = "manual", str(active.manual_kcal)
     raw = {"sex": sex, "birth_year": birth_year, "height_cm": height_cm, "activity": activity,
            "bmr_formula": bmr_formula}
     try:
-        year = today_local().year
+        year = today.year
+        manual = metabolism.parse_bmr(manual_bmr) if bmr_formula == "manual" else None
         profile = Profile(
             sex=parse_choice(sex, "性别", SEX_LABELS),
             birth_year=parse_int(birth_year, "出生年份", min_value=year - 110, max_value=year - 5),
             height_cm=parse_float(height_cm, "身高", min_value=80, max_value=250),
             activity=parse_choice(activity, "活动水平", ACTIVITY_LABELS, required=True),
-            bmr_formula=parse_choice(bmr_formula, "基础代谢公式", ("auto", "mifflin"), required=True),
+            bmr_formula=previous if manual is not None else parse_choice(
+                bmr_formula, "基础代谢公式", ("auto", "mifflin"), required=True),
         )
     except FormError as exc:
-        return render(request, "partials/settings_profile.html", **_profile_ctx(db, error=str(exc), profile=raw))
+        return render(request, "partials/settings_profile.html", **_profile_ctx(
+            db, error=str(exc), profile=raw, manual_bmr=manual_bmr, bmr_mode=bmr_formula, link_fat=link_fat == "1"))
+    metabolism.configure(db, today, previous, profile.bmr_formula, manual, link_fat == "1")
     settings_store.save(db, profile)
-    return render(request, "partials/settings_profile.html", **_profile_ctx(db, notice="已保存"))
+    response = render(request, "partials/settings_profile.html", **_profile_ctx(db, notice="已保存"))
+    if active or manual is not None or link_fat == "1":
+        response.headers["HX-Trigger-After-Swap"] = "metabolismUpdated"
+    return response
 
 
 # ---------- 目标 ----------
@@ -400,7 +437,7 @@ def recommend(
         return render(request, "partials/settings_goals.html", **ctx)
 
     profile = settings_store.load(db, Profile)
-    point = body_comp.bmr_point(db, profile, today_local())
+    inputs = metabolism.history(db, profile).on(today_local())
     rec = recommend_goals(
         weight,
         target,
@@ -408,7 +445,7 @@ def recommend(
         age=(today_local().year - profile.birth_year) if profile.birth_year else None,
         height_cm=profile.height_cm,
         activity=profile.activity,
-        body_fat_pct=point.body_fat_pct if point else None,
+        body_fat_pct=inputs.pct, manual_bmr=inputs.manual,
         protein_per_kg=per_kg,
     )
     goals = Goals(

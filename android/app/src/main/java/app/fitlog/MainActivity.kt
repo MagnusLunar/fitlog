@@ -51,6 +51,7 @@ import androidx.core.content.FileProvider
 import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -872,6 +873,8 @@ class MainActivity : ComponentActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         with(webView.settings) {
+            // 首次创建和渲染进程恢复都走这里。保留系统字号，只限制页面文字的最大放大比例。
+            textZoom = (resources.configuration.fontScale * 100).roundToInt().coerceAtMost(MAX_WEB_TEXT_ZOOM)
             javaScriptEnabled = true
             domStorageEnabled = true
             useWideViewPort = true
@@ -1047,6 +1050,7 @@ class MainActivity : ComponentActivity() {
         ).toInt()
 
     companion object {
+        private const val MAX_WEB_TEXT_ZOOM = 150
         private const val NOTIFY_PREFS = "fitlog_notify"
         private const val KEY_NOTIFY_ASKED = "asked"
 

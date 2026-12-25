@@ -103,7 +103,7 @@
       {% set pct = ([m.percent_of_target, 100]|min|round(1)) if m.target else 0 %}
       <div class="hm-m">
         <div class="lab"><i style="background:{{ color_var }}"></i>{{ m.label }}</div>
-        <div class="val num">{{ m.grams|num(0) }}{% if m.target %}<span>/{{ m.target|num(0) }}</span>{% endif %}<span class="u">g</span></div>
+        <div class="val num">{{ m.grams|num(0) }}{% if m.target %}<wbr><span>/{{ m.target|num(0) }}</span>{% endif %}<span class="u">g</span></div>
         <div class="bar"><i style="width:{{ pct }}%;background:{{ color_var }}"></i></div>
         <div class="ft">供能 {{ m.kcal_share|num(0) }}%</div>
       </div>

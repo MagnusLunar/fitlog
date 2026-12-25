@@ -75,7 +75,7 @@
   <p class="muted">
     建议速度：每周减体重的 0.5%–1%，即 {{ plan.suggest_min_kg|num(2) }}–{{ plan.suggest_max_kg|num(2) }} kg，
     对应在 {{ plan.suggest_date_early|md }} 到 {{ plan.suggest_date_late|md }} 之间达标。
-    {% if plan.bmr %}基础代谢约 {{ plan.bmr|num(0) }} kcal（{{ 'Katch-McArdle' if maint and maint.body_fat_pct else 'Mifflin-St Jeor' }}）。{% endif %}
+    {% if plan.bmr %}基础代谢约 {{ plan.bmr|num(0) }} kcal（{{ maint.bmr_source if maint else '公式估算' }}）。{% endif %}
   </p>
   {% for level, message in plan.risk.messages %}
   <p class="notice {{ 'err' if level == 'warning' else 'warn' }}" role="status">
